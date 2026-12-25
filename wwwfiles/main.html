@@ -1,39 +1,52 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="ko">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/assets/theme.js"></script>
   <title>{{.Service_name}}</title>
-  <style>
-    @import url('/assets/main.css');
-  </style>
+  <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
   <section class="bodysection">
+    <div class="top-utility">
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="테마 전환">
+        <span data-theme-icon aria-hidden="true">🌙</span>
+      </button>
+    </div>
+
     <header>
       <a href="/">
         <h1>{{.Service_name}}</h1>
       </a>
+      <p class="subtitle">{{.Service_detail}}</p>
     </header>
-    <main>
-      <p>{{.Service_detail}}</p>
-    </main>
 
-    <nav id="mainButtons">
-      <a href="/host" class="mainbutton">{{.Main_host}}</a>
-      <a href="/guest" class="mainbutton">{{.Main_guest}}</a>
+    <div class="feature-pills" aria-label="주요 특징">
+      <span class="feature-pill">로그인 없이 즉시 시작</span>
+      <span class="feature-pill">PDF · 이미지 · 영상 · 오디오 · 텍스트 동기화</span>
+      <span class="feature-pill">QR &amp; 짧은 코드 공유</span>
+      <span class="feature-pill">실시간 채팅 · 반응</span>
+    </div>
+
+    <nav id="mainButtons" aria-label="시작 메뉴">
       {{if .Main_if_next_up}}
-      <a href="/space" class="mainbutton">{{.Main_next_up}}</a>
+      <a href="/space/{{.Resume_space_id}}" class="mainbutton mainbutton--resume">
+        {{.Main_next_up}} · {{.Resume_name}} ({{.Resume_space_id}})
+      </a>
       {{end}}
+      <a href="/host" class="mainbutton">{{.Main_host}}</a>
+      <a href="/guest" class="mainbutton mainbutton--secondary">{{.Main_guest}}</a>
     </nav>
 
     <footer>
-      <a href = "/assets/terms.html"><p>{{.Footer_terms}}</p></a>
+      <a href="/assets/terms.html">
+        <p>{{.Footer_terms}}</p>
+      </a>
     </footer>
-    
   </section>
 </body>
 

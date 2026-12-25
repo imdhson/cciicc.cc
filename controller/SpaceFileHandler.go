@@ -1,41 +1,92 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
-	"strconv"
-
-	"cciicc/types"
+	"strings"
 
 	"cciicc/service"
+	"cciicc/types"
 )
 
+var allowedFileMIME = map[string]string{
+	".pdf":  "application/pdf",
+	".png":  "image/png",
+	".jpg":  "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif":  "image/gif",
+	".webp": "image/webp",
+	".mp3":  "audio/mpeg",
+	".wav":  "audio/wav",
+	".ogg":  "audio/ogg",
+	".mp4":  "video/mp4",
+	".webm": "video/webm",
+}
+
+func sanitizeDownloadFilename(name, fallback string) string {
+	name = strings.TrimSpace(filepath.Base(name))
+	if name == "" || name == "." || name == "/" {
+		return fallback
+	}
+	var b strings.Builder
+	for _, r := range name {
+		if r < 32 || r == '"' || r == '\\' || r == '/' || r == ';' {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	out := strings.TrimSpace(b.String())
+	if out == "" {
+		return fallback
+	}
+	return out
+}
+
 func SpaceFileHandler(w http.ResponseWriter, r *http.Request) {
-	var user types.User
-	var user_success bool
-	session, getcookie_err := r.Cookie("ub_session")
-	if getcookie_err != nil {
-		service.ErrHandler(getcookie_err, "getcookie_err")
-		w.WriteHeader(http.StatusForbidden)
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
-	} else { //오류 없을 때
-		user, user_success = service.GetUserFromSession(session.Value)
 	}
 
-	if !user_success { //user success false일 때
+	user, ok := RequireSession(r)
+	if !ok {
 		w.WriteHeader(http.StatusForbidden)
 		return
 	}
 
-	var space_filepath string
-	space, _ := service.GetSpaceFrom_space_id(user.User_related_spaceid)
-	if space.Sp_file_status != types.SP_FILESTATUS_NONE {
-		space_filepath = filepath.Clean("wwwfiles/host_file/" + user.User_related_spaceid + space.Sp_file_ext)
+	space, exists := service.GetSpaceSnapshot(user.User_related_spaceid)
+	if !exists || space.Sp_file_status == types.SP_FILESTATUS_NONE || space.Sp_file_status == types.SP_FILESTATUS_TEXT {
+		http.Error(w, "File not found", http.StatusNotFound)
+		return
 	}
 
-	// 파일 열기
-	file, err := os.Open(space_filepath)
+	ext := strings.ToLower(space.Sp_file_ext)
+	mimeType, validExt := allowedFileMIME[ext]
+	if !validExt {
+		http.Error(w, "Unsupported file type", http.StatusForbidden)
+		return
+	}
+
+	safeID := filepath.Base(user.User_related_spaceid)
+	hostDir, err := filepath.Abs(filepath.Join("wwwfiles", "host_file"))
+	if err != nil {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	spaceFilepath, err := filepath.Abs(filepath.Join(hostDir, safeID+ext))
+	if err != nil {
+		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		return
+	}
+	if rel, err := filepath.Rel(hostDir, spaceFilepath); err != nil || strings.HasPrefix(rel, "..") {
+		http.Error(w, "Forbidden", http.StatusForbidden)
+		return
+	}
+
+	file, err := os.Open(spaceFilepath)
 	if err != nil {
 		if os.IsNotExist(err) {
 			http.Error(w, "File not found", http.StatusNotFound)
@@ -46,18 +97,21 @@ func SpaceFileHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	//파일 정보 가져오기
 	fileInfo, err := file.Stat()
-	if err != nil {
+	if err != nil || fileInfo.IsDir() {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	// Content-Disposition 헤더 설정 (선택사항)
-	w.Header().Set("Content-Disposition", "attachment; filename="+fileInfo.Name())
-	// Content-Type 설정 (필요에 따라 적절히 변경)
-	w.Header().Set("Content-Type", "application/octet-stream")
-	// Content-Length 설정
-	w.Header().Set("Content-Length", strconv.FormatInt(fileInfo.Size(), 10))
-	// 파일 내용 전송
+
+	displayName := sanitizeDownloadFilename(space.Sp_file_name, safeID+ext)
+	disposition := "inline"
+	if r.URL.Query().Get("download") == "1" {
+		disposition = "attachment"
+	}
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"; filename*=UTF-8''%s`, disposition, safeID+ext, url.PathEscape(displayName)))
+	w.Header().Set("Content-Type", mimeType)
+	w.Header().Set("Cache-Control", "private, no-store")
+
+	// Do NOT set Content-Length manually here so http.ServeContent handles 206 Partial Content byte ranges cleanly.
 	http.ServeContent(w, r, fileInfo.Name(), fileInfo.ModTime(), file)
 }

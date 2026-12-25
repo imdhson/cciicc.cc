@@ -22,40 +22,53 @@ var generateRandomBytes = func(n int) ([]byte, error) {
 var cryptoRandIntn = func(max int64) int {
 	n, err := rand.Int(rand.Reader, big.NewInt(max))
 	if err != nil {
-		// Fallback or panic; in standard environments, rand.Reader should not fail.
 		panic(fmt.Sprintf("crypto/rand failed: %v", err))
 	}
 	return int(n.Int64())
 }
 
-func Random_space_id_generator() string {
-	spaces := types.GetInstance_spaces()
-	spacesSlice := *spaces
-	valid := false
-	var space_id string
-
-	for !valid { //혹시나 같은 것을 찾으면 다시 랜덤 돌리기위함
+// randomSpaceIDLocked generates a unique space ID. Caller must hold SpacesMu (RLock or Lock).
+func randomSpaceIDLocked(spacesSlice types.Spaces) string {
+	for attempts := 0; attempts < 5000; attempts++ {
 		rand_int := cryptoRandIntn(999)
 		rand_char := string(rune(cryptoRandIntn(26) + 97))
-		space_id = rand_char + strconv.Itoa(rand_int)
-		valid = true
+		space_id := rand_char + strconv.Itoa(rand_int)
 
-		for i := len(spacesSlice) - 1; i >= 0; i-- { //순회하며 아이디같은지 찾고, 찾으면 랜덤
+		collision := false
+		for i := len(spacesSlice) - 1; i >= 0; i-- {
 			if space_id == spacesSlice[i].Sp_id {
-				valid = false
+				collision = true
 				break
 			}
 		}
+		if !collision {
+			return space_id
+		}
 	}
-	return space_id
+	// Fallback to longer random ID if short pool is saturated
+	b, err := generateRandomBytes(4)
+	if err != nil {
+		return "s" + strconv.Itoa(cryptoRandIntn(999999))
+	}
+	return "s" + hex.EncodeToString(b)
+}
+
+func Random_space_id_generator() string {
+	types.SpacesMu.RLock()
+	defer types.SpacesMu.RUnlock()
+	spaces := types.GetInstance_spaces()
+	return randomSpaceIDLocked(*spaces)
 }
 
 func Random_sessionkey_generator(space_id string) string {
+	types.UsersMu.RLock()
+	defer types.UsersMu.RUnlock()
+
 	users := types.GetInstance_users()
 	usersSlice := *users
 	var rand_sessionkey string
 	valid := false
-	for !valid { //혹시나 같은 것을 찾으면 다시 랜덤 돌리기위함
+	for !valid {
 		b, err := generateRandomBytes(16) // 16 bytes = 128 bits
 		if err != nil {
 			panic(fmt.Sprintf("crypto/rand failed to generate session key: %v", err))

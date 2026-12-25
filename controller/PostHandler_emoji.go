@@ -1,51 +1,46 @@
 package controller
 
 import (
+	"net/http"
+	"strings"
+
 	"cciicc/service"
 	"cciicc/types"
-	"encoding/json"
-	"net/http"
 )
 
 func PostHandler_emoji(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+	if r.Method != http.MethodPost {
+		WriteJSONError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
-	session, getcookie_err := r.Cookie("ub_session")
-
-	var user types.User
-	var user_success bool
-	if getcookie_err != nil {
-		http.Error(w, "Invalid session", http.StatusForbidden)
-		return
-	} else {
-		user, user_success = service.GetUserFromSession(session.Value)
-	}
-	if !user_success {
-		http.Error(w, "Invalid session", http.StatusForbidden)
+	user, ok := RequireSession(r)
+	if !ok {
+		WriteJSONError(w, http.StatusForbidden, "Invalid session")
 		return
 	}
 
-	emoji := r.FormValue("emoji")
-	if emoji == "" {
-		http.Error(w, "Emoji is required", http.StatusBadRequest)
+	if !service.EmojiLimiter.Allow(user.User_sessionkey) {
+		WriteJSONError(w, http.StatusTooManyRequests, "Too many reactions")
 		return
 	}
 
-	ws_hub := types.GetInstance_ws_hub()
-	ws_space := ws_hub.Ws_GetOrCreateSpace(user.User_related_spaceid)
+	emoji := strings.TrimSpace(r.FormValue("emoji"))
+	if !types.AllowedEmojis[emoji] {
+		WriteJSONError(w, http.StatusBadRequest, "Unsupported emoji")
+		return
+	}
 
-	emoji_payload := types.New_Sp_ws_type_emoji(emoji)
-	emoji_json, err := json.Marshal(emoji_payload)
-	if err != nil {
+	if !service.TouchSpace(user.User_related_spaceid) {
+		WriteJSONError(w, http.StatusNotFound, "Space not found")
+		return
+	}
+
+	if err := types.GetInstance_ws_hub().BroadcastJSON(user.User_related_spaceid, types.New_Sp_ws_type_emoji(emoji)); err != nil {
 		service.ErrHandler(err, "emoji json marshal error")
-		http.Error(w, "Internal server error", http.StatusInternalServerError)
+		WriteJSONError(w, http.StatusInternalServerError, "Internal server error")
 		return
 	}
 
-	ws_hub.Broadcast(emoji_json, ws_space)
-
-	w.WriteHeader(http.StatusOK)
+	WriteJSON(w, http.StatusOK, map[string]interface{}{"success": true})
 }

@@ -9,18 +9,19 @@ import (
 
 func MainHandler(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	// 템플릿 로드 (캐시 사용)
 	tmpl := GetTmplMain()
 
-	// 템플릿에 변수 설정
 	type Data struct {
 		Service_name    string
 		Service_detail  string
 		Footer_terms    string
 		Main_next_up    string
-		Main_if_next_up bool //상수로 불러오지 아니함
+		Main_if_next_up bool
 		Main_host       string
 		Main_guest      string
+		Resume_space_id string
+		Resume_name     string
+		Resume_is_host  bool
 	}
 	data := Data{
 		Service_name:    types.SERVICE_NAME,
@@ -32,14 +33,13 @@ func MainHandler(w http.ResponseWriter, r *http.Request) {
 		Main_guest:      types.MAIN_GUEST,
 	}
 
-	//이어서 시작하기 버튼 노출 여부 결정
-	session, getcookie_err := r.Cookie("ub_session")
-	var user_success bool
-	if getcookie_err == nil {
-		_, user_success = service.GetUserFromSession(session.Value)
+	if user, ok := RequireSession(r); ok {
+		if sp, exists := service.GetSpaceSnapshot(user.User_related_spaceid); exists {
+			data.Main_if_next_up = true
+			data.Resume_space_id = sp.Sp_id
+			data.Resume_name = sp.Sp_name
+			data.Resume_is_host = user.User_isHost
+		}
 	}
-	if user_success {
-		data.Main_if_next_up = true
-	}
-	tmpl.Execute(w, data)
+	_ = tmpl.Execute(w, data)
 }

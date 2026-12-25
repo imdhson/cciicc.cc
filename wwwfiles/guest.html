@@ -3,43 +3,83 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/assets/theme.js"></script>
   <title>{{.Guest_detail}} - {{.Service_name}}</title>
-  <style>
-    @import url('/assets/main.css');
-  </style>
+  <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
   <section class="bodysection">
+    <div class="top-utility">
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="테마 전환">
+        <span data-theme-icon aria-hidden="true">🌙</span>
+      </button>
+    </div>
+
     <header>
       <a href="/">
         <h1>{{.Service_name}}</h1>
       </a>
     </header>
+
     <main>
-      <h3>{{.Guest_detail}}</h3>
+      <h2 class="page-heading">{{.Guest_detail}}</h2>
+
+      {{if .Error_message}}
+      <div class="alert alert--error" role="alert">{{.Error_message}}</div>
+      {{end}}
+
+      {{if .Space_found}}
+      <div class="room-preview">
+        <div>
+          <strong>{{.Sp_name}}</strong>
+          <span>코드: {{.Sp_id}}</span>
+        </div>
+        {{if .Has_pin}}
+        <span class="pin-badge">🔒 PIN 필요</span>
+        {{end}}
+      </div>
+      {{end}}
+
+      {{if .Already_joined}}
+      <div style="margin-bottom: 16px;">
+        <a href="/space/{{.Sp_id}}" class="mainbutton mainbutton--resume">이미 참여 중인 공간 · 바로 들어가기</a>
+      </div>
+      {{end}}
+
+      <form class="card-form" action="/space/join" method="post">
+        {{.CsrfField}}
+        <div class="field-group">
+          <label for="large_input">{{.Guest_spaceid}}</label>
+          <input type="text" id="large_input" name="spaceId" maxlength="32" placeholder="{{.Guest_spaceid_input}}" value="{{.Sp_id}}" autocomplete="off" required>
+        </div>
+
+        <div class="field-group">
+          <label for="userName">{{.Guest_username}}</label>
+          <input type="text" id="userName" name="userName" maxlength="30" placeholder="{{.Guest_username_input}}" autocomplete="nickname">
+        </div>
+
+        <div class="field-group">
+          <label for="spacePin">입장 비밀번호 (PIN){{if .Has_pin}} *{{else}} · 설정된 경우 입력{{end}}</label>
+          <input type="password" id="spacePin" name="spacePin" maxlength="20" placeholder="{{if .Has_pin}}호스트에게 받은 PIN을 입력하세요{{else}}PIN이 없는 공간은 비워두세요{{end}}" {{if .Has_pin}}required autofocus{{end}} autocomplete="off">
+        </div>
+
+        <button type="submit">{{.Guest_form_button}}</button>
+      </form>
+
+      <div style="text-align: center;">
+        <a href="/" class="back-link">← 처음으로 돌아가기</a>
+      </div>
     </main>
 
-    <form action="/space/join" method="post">
-      {{.CsrfField}}
-      <label for="large_input">{{.Guest_spaceid}}</label>
-      <input type="text" id="large_input" name="spaceId" placeholder="{{.Guest_spaceid_input}}" value="{{.Sp_id}}"
-        required>
-
-      <label for="userName">{{.Guest_username}}</label>
-      <input type="text" id="userName" name="userName" placeholder="{{.Guest_username_input}}">
-      <button type="submit">{{.Guest_form_button}}</button>
-
-    </form>
     <footer>
       <a href="/assets/terms.html">
         <p>{{.Footer_terms}}</p>
       </a>
     </footer>
   </section>
-
-
 </body>
 
 </html>

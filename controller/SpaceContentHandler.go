@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-
-	"cciicc/types"
+	"strings"
 
 	"cciicc/service"
+	"cciicc/types"
 
 	"github.com/gorilla/csrf"
 )
@@ -22,6 +22,10 @@ type DataSpaceContent struct {
 	Sp_chats      []types.Sp_chat
 	Sp_png_path   string
 	User_name     string
+	Is_host       bool
+	Has_pin       bool
+	Online_count  int
+	Max_upload_mb int64
 
 	Content_order      string
 	Content_view_count string
@@ -33,19 +37,27 @@ type DataSpaceContent struct {
 	BaseHost     string
 }
 
-func buildSpaceContentData(space *types.Space, user types.User, r *http.Request, space_id string) DataSpaceContent {
-	baseURLStr := os.Getenv("BASE_URL")
+func buildSpaceContentData(space types.Space, user types.User, r *http.Request, space_id string) DataSpaceContent {
+	baseURLStr := strings.TrimRight(strings.TrimSpace(os.Getenv("BASE_URL")), "/")
 	baseHost := ""
 	if u, err := url.Parse(baseURLStr); err == nil && u.Host != "" {
 		baseHost = u.Host
 	} else {
-		// Fallback if BASE_URL doesn't have a scheme
 		baseHost = baseURLStr
+	}
+
+	onlineCount := types.GetInstance_ws_hub().GetOnlineCount(space.Sp_id)
+	if onlineCount < 1 {
+		onlineCount = 1
 	}
 
 	return DataSpaceContent{
 		Service_name:  types.SERVICE_NAME,
 		User_name:     user.User_name,
+		Is_host:       user.User_isHost,
+		Has_pin:       space.Sp_has_pin,
+		Online_count:  onlineCount,
+		Max_upload_mb: MaxUploadMB(),
 		Sp_id:         space.Sp_id,
 		Sp_name:       space.Sp_name,
 		Sp_view:       space.Sp_view,
@@ -65,32 +77,19 @@ func buildSpaceContentData(space *types.Space, user types.User, r *http.Request,
 }
 
 func getUserForSpace(w http.ResponseWriter, r *http.Request, space_id string) (types.User, bool) {
-	var user types.User
-	var user_success bool
-	session, getcookie_err := r.Cookie("ub_session")
-	if getcookie_err != nil {
-		redirect_url := "/guest/" + space_id
-		http.Redirect(w, r, redirect_url, http.StatusFound)
-		return user, false
-	} else {
-		user, user_success = service.GetUserFromSession(session.Value)
+	user, ok := RequireSession(r)
+	if !ok || user.User_related_spaceid != space_id {
+		http.Redirect(w, r, "/guest/"+space_id, http.StatusFound)
+		return types.User{}, false
 	}
-
-	if !user_success || user.User_related_spaceid != space_id { //user success false일 때 or space_id 불일치시
-		redirect_url := "/guest/" + space_id
-		http.Redirect(w, r, redirect_url, http.StatusFound)
-		return user, false
-	}
-
 	return user, true
 }
 
 func getSpaceTemplate(user types.User) *template.Template {
-	if user.User_isHost { // user가 host이면 spacecontent host 템플릿 반환
+	if user.User_isHost {
 		return GetTmplContentHost()
-	} else { // user가 guest이면 space content guest 템플릿 반환
-		return GetTmplContentGuest()
 	}
+	return GetTmplContentGuest()
 }
 
 func SpaceContentHandler(w http.ResponseWriter, r *http.Request, space_id string) {
@@ -102,14 +101,13 @@ func SpaceContentHandler(w http.ResponseWriter, r *http.Request, space_id string
 
 	tmpl := getSpaceTemplate(user)
 
-	space, getSpace_success := service.GetSpaceFrom_space_id(user.User_related_spaceid)
-	if !getSpace_success {
-		http.Redirect(w, r, "/error", http.StatusFound)
+	space, exists := service.IncrementSpaceView(user.User_related_spaceid)
+	if !exists {
+		ClearSessionCookie(w, r)
+		http.Redirect(w, r, "/guest/"+space_id+"?err=notfound", http.StatusFound)
 		return
 	}
-	//space에 조회수 1 추가
-	space.Sp_view += 1
-	// 템플릿에 변수 설정
+
 	data := buildSpaceContentData(space, user, r, space_id)
-	tmpl.Execute(w, data)
+	_ = tmpl.Execute(w, data)
 }

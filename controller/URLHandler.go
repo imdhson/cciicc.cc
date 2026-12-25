@@ -3,6 +3,7 @@ package controller
 import (
 	"log"
 	"net/http"
+	"path"
 	"strings"
 
 	"cciicc/service"
@@ -10,8 +11,9 @@ import (
 )
 
 func URLHandler(w http.ResponseWriter, r *http.Request) {
-	now_url_sliced := strings.Split(strings.ToLower(r.URL.Path), "/")
-	now_url_sliced = append(now_url_sliced, "", "") //인덱스초과 방지용
+	cleanedPath := path.Clean("/" + r.URL.Path)
+	now_url_sliced := strings.Split(strings.ToLower(cleanedPath), "/")
+	now_url_sliced = append(now_url_sliced, "", "") // 인덱스 초과 방지용
 	now_url_sliced = now_url_sliced[1:]
 
 	switch now_url_sliced[0] {
@@ -28,12 +30,17 @@ func URLHandler(w http.ResponseWriter, r *http.Request) {
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		ErrorPageHandler(w, r)
 	case "assets":
-		AssetsHanlder(w, r, r.URL.Path)
+		AssetsHanlder(w, r, cleanedPath)
 	case "space":
 		handleSpaceRoutes(w, r, now_url_sliced)
 	case "ws":
 		ws_hub := types.GetInstance_ws_hub()
 		WebSocketHandler(ws_hub, w, r)
+	case "favicon.ico":
+		w.WriteHeader(http.StatusNoContent)
+	case "robots.txt":
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("User-agent: *\nDisallow: /space/\nDisallow: /ws\n"))
 	default:
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		GuestHandler(w, r, now_url_sliced[0]) // url/guest/id 와 같으나 간소화된 url도 지원함
@@ -50,31 +57,34 @@ func handleSpaceRoutes(w http.ResponseWriter, r *http.Request, now_url_sliced []
 	case "join":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		PostHandler_join_space(w, r)
-	case "json": //space/json
+	case "json":
 		SpaceJSONHandler(w, r)
-	case "file": //space/file
-		SpaceFileHandler(w, r)
+	case "file":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		SpaceFileHandler(w, r)
 	case "mediasync":
 		PostHandler_media_sync(w, r)
-		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 	case "filecontext":
-		PostHandler_file_context(w, r)
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		PostHandler_file_context(w, r)
 	case "addcomment":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		PostHandler_chat(w, r)
 	case "addfile":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		PostHandler_file(w, r)
-	case "addemoji":
+	case "addtext":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		PostHandler_text(w, r)
+	case "addemoji":
 		PostHandler_emoji(w, r)
 	case "export":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		ExportHandler(w, r)
+	case "close":
+		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		PostHandler_close_space(w, r)
 	default:
-		// space/[space_id] , space_id는 변조 위험이 있음으로 실제 핸들링시 확인 필요. UI로서의 space_id임.
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		SpaceContentHandler(w, r, now_url_sliced[1])
 	}

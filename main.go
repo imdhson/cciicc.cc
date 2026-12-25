@@ -3,7 +3,10 @@ package main
 import (
 	"log"
 	"net/http"
+	"net/url"
 	"os"
+	"strings"
+	"time"
 
 	"cciicc/controller"
 	"cciicc/service"
@@ -19,14 +22,45 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
+func collectTrustedOrigins(baseURL, extra string) []string {
+	seen := make(map[string]bool)
+	var origins []string
+	add := func(host string) {
+		host = strings.TrimSpace(host)
+		if host == "" || seen[host] {
+			return
+		}
+		seen[host] = true
+		origins = append(origins, host)
+	}
+
+	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
+		add(u.Host)
+	}
+	for _, part := range strings.Split(extra, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if strings.Contains(part, "://") {
+			if u, err := url.Parse(part); err == nil && u.Host != "" {
+				add(u.Host)
+				continue
+			}
+		}
+		add(part)
+	}
+	return origins
+}
+
 func main() {
-	if os.Getenv("BASE_URL") == "" {
+	baseURL := strings.TrimSpace(os.Getenv("BASE_URL"))
+	if baseURL == "" {
 		log.Fatal("BASE_URL environment variable is not set. Please set it to the base URL of the server (e.g., http://localhost:8000).")
 	}
 
 	service.StartService()
-	go service.DetectStopService() //Ctrl+C (인터럽트)시 종료 서비스 호출
-	// go controller.CLI() //Command line 인터페이스 호출 : 필요시 주석 해제
+	go service.DetectStopService()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", controller.URLHandler)
@@ -45,59 +79,68 @@ func main() {
 			csrfAuthKey = keyData
 		} else {
 			csrfAuthKey = securecookie.GenerateRandomKey(32)
-			os.WriteFile(".csrf_key", csrfAuthKey, 0600)
+			_ = os.WriteFile(".csrf_key", csrfAuthKey, 0600)
 		}
 	}
 
-	isSecure := false
-	if enableTLS == "true" {
-		isSecure = true
-	}
+	isHTTPS := enableTLS == "true" || strings.HasPrefix(strings.ToLower(baseURL), "https://")
 
 	csrfOpts := []csrf.Option{
-		csrf.Secure(isSecure),
+		csrf.Secure(isHTTPS),
+		csrf.Path("/"),
+		csrf.SameSite(csrf.SameSiteLaxMode),
 	}
 
-	if trustedOrigin := os.Getenv("CSRF_TRUSTED_ORIGIN"); trustedOrigin != "" {
-		csrfOpts = append(csrfOpts, csrf.TrustedOrigins([]string{trustedOrigin}))
+	if trustedOrigins := collectTrustedOrigins(baseURL, os.Getenv("CSRF_TRUSTED_ORIGIN")); len(trustedOrigins) > 0 {
+		csrfOpts = append(csrfOpts, csrf.TrustedOrigins(trustedOrigins))
 	}
 
 	CSRF := csrf.Protect(csrfAuthKey, csrfOpts...)
-	handler := CSRF(mux)
+	csrfHandler := CSRF(mux)
 
-	// Security Headers Middleware
+	const cspHeader = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+	// Security Headers & Plaintext-Dev Middleware
 	secureHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("X-XSS-Protection", "1; mode=block")
-		handler.ServeHTTP(w, r)
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", cspHeader)
+
+		reqSecure := controller.IsRequestSecure(r)
+		if reqSecure {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		} else {
+			// Signal plaintext HTTP to gorilla/csrf for local non-TLS development
+			r = csrf.PlaintextHTTPRequest(r)
+		}
+
+		csrfHandler.ServeHTTP(w, r)
 	})
 
 	if enableTLS == "true" {
 		go func() {
 			log.Println("TLS 서버 시작: 포트 " + sslPort + "에서 요청을 기다리는 중...")
-			err := http.ListenAndServeTLS(":"+sslPort, tlsCert, tlsKey, secureHandler)
-			if err != nil {
+			tlsSrv := &http.Server{
+				Addr:              ":" + sslPort,
+				Handler:           secureHandler,
+				ReadHeaderTimeout: 10 * time.Second,
+				IdleTimeout:       120 * time.Second,
+			}
+			if err := tlsSrv.ListenAndServeTLS(tlsCert, tlsKey); err != nil {
 				log.Printf("TLS 서버 에러: %v\n", err)
 			}
 		}()
 	}
 
 	log.Println("HTTP 서버 시작: 포트 " + port + "에서 요청을 기다리는 중...")
-	err := http.ListenAndServe(":"+port, secureHandler) //암호화없음
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           secureHandler,
+		ReadHeaderTimeout: 10 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	err := srv.ListenAndServe()
 	service.CriticalErr(err, "http.ListenAndServe")
-
-	//next up:
-
-	// space 삭제시 파일 삭제, ws_space 삭제
-	// 새로 추가한 함수들의 모듈화(컨트롤러에서 서비스로 이동)
-	// 채팅 기능 전체 열람 기능 추가
-	// context 수신 켜기 끄기 구현
-	// 인터랙션 하루동안 없으면 스페이스, qr 자동 삭제 - for stability 오류발견 0번쩨 인덱스 삭제가 안됨 [완료, 테스트중]
-	// 다수에 사용자가 동시 사용시 계정 섞이는 문제 [테스트 중]
-
-	// 채팅 내용 표시 기능 추가 [완료]
-	//space 자동 삭제시 관련된 user들 자동 삭제[완료]
-	// 자동 데이터 저장 [완료]
-	// 글 많아지면 맨 아래로 자동스크롤 only sort by id [완료]
 }

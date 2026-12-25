@@ -5,39 +5,45 @@ import (
 	"fmt"
 	"time"
 
-	"cciicc/types"
-
 	"cciicc/storage"
+	"cciicc/types"
 )
 
 func SaveDatas() {
 	fmt.Println("데이터 저장 시작")
-	// users 저장
+
+	types.UsersMu.RLock()
 	users := types.GetInstance_users()
-	file_users, f_users_err := storage.CreateFile("ub_users.data")
-	ErrHandler(f_users_err, "f_users_err createFile")
-	defer file_users.Close()
-
 	user_encoded, err := json.Marshal(users)
+	types.UsersMu.RUnlock()
 	ErrHandler(err, "user_encoded")
-	file_users.Write(user_encoded)
+	if err == nil {
+		ErrHandler(storage.WriteFileAtomic("ub_users.data", user_encoded, 0600), "save ub_users.data")
+	}
 
+	types.SpacesMu.RLock()
 	spaces := types.GetInstance_spaces()
-	file_spaces, f_spaces_err := storage.CreateFile("ub_spaces.data")
-	ErrHandler(f_spaces_err, "f_spaces_err CreateFile")
-	defer file_spaces.Close()
-
 	spaces_encoded, err := json.Marshal(spaces)
+	types.SpacesMu.RUnlock()
 	ErrHandler(err, "spaces_encoded")
-	file_spaces.Write(spaces_encoded)
+	if err == nil {
+		ErrHandler(storage.WriteFileAtomic("ub_spaces.data", spaces_encoded, 0600), "save ub_spaces.data")
+	}
+
 	fmt.Println("데이터 저장 완료")
 }
 
 func ClearDatas() {
+	types.SpacesMu.Lock()
 	spaces := types.GetInstance_spaces()
-	users := types.GetInstance_users()
 	*spaces = nil
+	types.SpacesMu.Unlock()
+
+	types.UsersMu.Lock()
+	users := types.GetInstance_users()
 	*users = nil
+	types.UsersMu.Unlock()
+
 	fmt.Println("spaces, users 데이터 삭제 완료")
 	fmt.Println("wwwfiles/assets/space_qr/* 삭제 시작")
 	delete_err := storage.DeleteAll_space_qr()

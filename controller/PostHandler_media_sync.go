@@ -1,7 +1,7 @@
 package controller
 
 import (
-	"encoding/json"
+	"math"
 	"net/http"
 	"strconv"
 
@@ -10,48 +10,44 @@ import (
 )
 
 func PostHandler_media_sync(w http.ResponseWriter, r *http.Request) {
-	currentTimeStr := r.FormValue("currentTime")
-	isPausedStr := r.FormValue("isPaused")
-
-	session, getcookie_err := r.Cookie("ub_session")
-
-	var user types.User
-	var user_success bool
-	if getcookie_err != nil {
-		http.Error(w, "user is not host", http.StatusForbidden)
-		return
-	} else {
-		user, user_success = service.GetUserFromSession(session.Value)
-	}
-
-	if !user_success || !user.User_isHost {
-		http.Error(w, "user is not host", http.StatusForbidden)
+	if r.Method != http.MethodPost {
+		WriteJSONError(w, http.StatusMethodNotAllowed, "Method not allowed")
 		return
 	}
 
-	currentTime, err := strconv.ParseFloat(currentTimeStr, 64)
+	user, ok := RequireHostSession(r)
+	if !ok {
+		WriteJSONError(w, http.StatusForbidden, "user is not host")
+		return
+	}
+
+	currentTime, err := strconv.ParseFloat(r.FormValue("currentTime"), 64)
+	if err != nil || math.IsNaN(currentTime) || math.IsInf(currentTime, 0) || currentTime < 0 {
+		WriteJSONError(w, http.StatusBadRequest, "invalid currentTime")
+		return
+	}
+	isPaused, err := strconv.ParseBool(r.FormValue("isPaused"))
 	if err != nil {
-		http.Error(w, "invalid currentTime", http.StatusBadRequest)
-		return
-	}
-	isPaused, err := strconv.ParseBool(isPausedStr)
-	if err != nil {
-		http.Error(w, "invalid isPaused", http.StatusBadRequest)
+		WriteJSONError(w, http.StatusBadRequest, "invalid isPaused")
 		return
 	}
 
-	ws_hub := types.GetInstance_ws_hub()
-	ws_space := ws_hub.Ws_GetOrCreateSpace(user.User_related_spaceid)
-
-	ws_media_sync := types.New_Sp_ws_type_media_sync(currentTime, isPaused)
-	ws_media_sync_encoded, err := json.Marshal(ws_media_sync)
+	err = service.UpdateSpace(user.User_related_spaceid, func(space *types.Space) error {
+		space.Sp_media_time = currentTime
+		space.Sp_media_paused = isPaused
+		return nil
+	})
 	if err != nil {
+		WriteJSONError(w, http.StatusNotFound, "space not found")
+		return
+	}
+
+	wsPayload := types.New_Sp_ws_type_media_sync(currentTime, isPaused)
+	if err := types.GetInstance_ws_hub().BroadcastJSON(user.User_related_spaceid, wsPayload); err != nil {
 		service.ErrHandler(err, "posthandler media sync json")
-		http.Error(w, "internal server error", http.StatusInternalServerError)
+		WriteJSONError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
 
-	ws_hub.Broadcast([]byte(ws_media_sync_encoded), ws_space)
-
-	w.WriteHeader(http.StatusOK)
+	WriteJSON(w, http.StatusOK, map[string]interface{}{"success": true})
 }

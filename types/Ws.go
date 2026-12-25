@@ -1,43 +1,59 @@
 package types
 
 import (
+	"encoding/json"
 	"log"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
 
-var ws_hub *Ws_Hub //single ton
+var (
+	ws_hub     *Ws_Hub
+	ws_hubOnce sync.Once
+)
 
-// Ws_Client는 개별 WebSocket 연결을 나타냅니다.
+// Ws_Client represents an individual WebSocket connection.
 type Ws_Client struct {
-	Conn *websocket.Conn // WebSocket 연결
-	Send chan []byte     // 클라이언트로 보낼 메시지를 담는 채널
+	Conn      *websocket.Conn
+	Send      chan []byte
+	SpaceID   string
+	IsHost    bool
+	closeOnce sync.Once
 }
 
-// Ws_Space는 하나의 게시글과 관련된 WebSocket 클라이언트들을 관리합니다.
+// CloseSend safely closes the Send channel at most once.
+func (c *Ws_Client) CloseSend() {
+	c.closeOnce.Do(func() {
+		close(c.Send)
+	})
+}
+
+// Ws_Space manages WebSocket clients belonging to one space.
 type Ws_Space struct {
-	Space_id   string              // 게시글 ID
-	Ws_clients map[*Ws_Client]bool // 연결된 클라이언트 맵
-	Mu         sync.Mutex          // 동시성 제어를 위한 뮤텍스
+	Space_id   string
+	Ws_clients map[*Ws_Client]bool
+	Mu         sync.Mutex
 }
 
-// Ws_Hub는 모든 게시글의 WebSocket 연결을 관리합니다.
+// Ws_Hub manages WebSocket connections for all spaces.
+// Lock ordering rule: always acquire h.Mu before ws_space.Mu.
 type Ws_Hub struct {
-	Ws_spaces map[string]*Ws_Space // 게시글 ID를 키로 하는 ws_space 맵
-	Mu        sync.Mutex           // 동시성 제어를 위한 뮤텍스
+	Ws_spaces map[string]*Ws_Space
+	Mu        sync.Mutex
 }
 
-func GetInstance_ws_hub() *Ws_Hub { //single ton
-	if ws_hub == nil {
+func GetInstance_ws_hub() *Ws_Hub {
+	ws_hubOnce.Do(func() {
 		ws_hub = &Ws_Hub{
 			Ws_spaces: make(map[string]*Ws_Space),
 		}
-	}
+	})
 	return ws_hub
 }
 
-// 게시글 ID에 해당하는 ws_space를 가져오거나 새로 생성합니다.
+// Ws_GetOrCreateSpace returns an existing ws_space or creates a new one.
 func (h *Ws_Hub) Ws_GetOrCreateSpace(space_id string) *Ws_Space {
 	h.Mu.Lock()
 	defer h.Mu.Unlock()
@@ -54,7 +70,68 @@ func (h *Ws_Hub) Ws_GetOrCreateSpace(space_id string) *Ws_Space {
 	return ws_space
 }
 
-// Ws_RemoveSpace는 특정 게시글 ID에 해당하는 ws_space를 삭제하고 관련 클라이언트 연결을 종료합니다.
+// RegisterClient adds a client to a space if below MAX_WS_CLIENTS_PER_SPACE.
+func (h *Ws_Hub) RegisterClient(space_id string, ws_client *Ws_Client) (*Ws_Space, int, bool) {
+	ws_space := h.Ws_GetOrCreateSpace(space_id)
+	ws_space.Mu.Lock()
+	defer ws_space.Mu.Unlock()
+
+	if len(ws_space.Ws_clients) >= MAX_WS_CLIENTS_PER_SPACE {
+		return ws_space, len(ws_space.Ws_clients), false
+	}
+
+	ws_space.Ws_clients[ws_client] = true
+	return ws_space, len(ws_space.Ws_clients), true
+}
+
+// UnregisterClient removes a client from ws_space and returns the remaining online count.
+func (h *Ws_Hub) UnregisterClient(ws_space *Ws_Space, ws_client *Ws_Client) int {
+	ws_space.Mu.Lock()
+	if _, ok := ws_space.Ws_clients[ws_client]; ok {
+		delete(ws_space.Ws_clients, ws_client)
+		ws_client.CloseSend()
+	}
+	count := len(ws_space.Ws_clients)
+	ws_space.Mu.Unlock()
+	return count
+}
+
+// GetOnlineCount returns the current number of active WebSocket clients in a space.
+func (h *Ws_Hub) GetOnlineCount(space_id string) int {
+	h.Mu.Lock()
+	ws_space, exists := h.Ws_spaces[space_id]
+	h.Mu.Unlock()
+	if !exists {
+		return 0
+	}
+	ws_space.Mu.Lock()
+	count := len(ws_space.Ws_clients)
+	ws_space.Mu.Unlock()
+	return count
+}
+
+// BroadcastPresence broadcasts the latest online participant count to everyone in the space.
+func (h *Ws_Hub) BroadcastPresence(ws_space *Ws_Space, count int) {
+	payload := New_Sp_ws_type_presence(count)
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return
+	}
+	h.Broadcast(encoded, ws_space)
+}
+
+// BroadcastJSON marshals payload and broadcasts it to all clients in space_id.
+func (h *Ws_Hub) BroadcastJSON(space_id string, payload interface{}) error {
+	encoded, err := json.Marshal(payload)
+	if err != nil {
+		return err
+	}
+	ws_space := h.Ws_GetOrCreateSpace(space_id)
+	h.Broadcast(encoded, ws_space)
+	return nil
+}
+
+// Ws_RemoveSpace removes a ws_space and closes all connected clients.
 func (h *Ws_Hub) Ws_RemoveSpace(space_id string) {
 	h.Mu.Lock()
 	ws_space, exists := h.Ws_spaces[space_id]
@@ -65,59 +142,124 @@ func (h *Ws_Hub) Ws_RemoveSpace(space_id string) {
 	delete(h.Ws_spaces, space_id)
 	h.Mu.Unlock()
 
-	// 게시글에 연결된 모든 클라이언트의 연결을 종료합니다.
 	ws_space.Mu.Lock()
 	for ws_client := range ws_space.Ws_clients {
-		close(ws_client.Send)
-		ws_client.Conn.Close()
 		delete(ws_space.Ws_clients, ws_client)
+		ws_client.CloseSend()
+		_ = ws_client.Conn.Close()
 	}
 	ws_space.Mu.Unlock()
 
 	log.Printf("웹소켓 spaceid: %s가 삭제되었습니다.", space_id)
 }
 
-// 클라이언트로 메시지를 보내는 펌프 함수입니다.
-func (h *Ws_Hub) WritePump(ws_client *Ws_Client, ws_space *Ws_Space) {
+// Ws_NotifyAndRemoveSpace broadcasts a space_closed event before disconnecting all clients.
+func (h *Ws_Hub) Ws_NotifyAndRemoveSpace(space_id string, reason string) {
+	h.Mu.Lock()
+	ws_space, exists := h.Ws_spaces[space_id]
+	if !exists {
+		h.Mu.Unlock()
+		return
+	}
+	delete(h.Ws_spaces, space_id)
+	h.Mu.Unlock()
+
+	closedPayload, _ := json.Marshal(New_Sp_ws_type_space_closed(reason))
+
+	ws_space.Mu.Lock()
+	for ws_client := range ws_space.Ws_clients {
+		if len(closedPayload) > 0 {
+			select {
+			case ws_client.Send <- closedPayload:
+			default:
+			}
+		}
+		delete(ws_space.Ws_clients, ws_client)
+		ws_client.CloseSend()
+	}
+	ws_space.Mu.Unlock()
+
+	log.Printf("웹소켓 spaceid: %s가 종료 통지 후 삭제되었습니다.", space_id)
+}
+
+// ReadPump consumes control/pong frames and detects client disconnects cleanly.
+func (h *Ws_Hub) ReadPump(ws_client *Ws_Client, ws_space *Ws_Space) {
 	defer func() {
-		ws_client.Conn.Close()
+		remaining := h.UnregisterClient(ws_space, ws_client)
+		_ = ws_client.Conn.Close()
+		if remaining > 0 {
+			h.BroadcastPresence(ws_space, remaining)
+		}
+	}()
+
+	ws_client.Conn.SetReadLimit(WS_MAX_MESSAGE_BYTES)
+	_ = ws_client.Conn.SetReadDeadline(time.Now().Add(WS_PONG_WAIT_SECONDS * time.Second))
+	ws_client.Conn.SetPongHandler(func(string) error {
+		_ = ws_client.Conn.SetReadDeadline(time.Now().Add(WS_PONG_WAIT_SECONDS * time.Second))
+		return nil
+	})
+
+	for {
+		if _, _, err := ws_client.Conn.ReadMessage(); err != nil {
+			break
+		}
+		_ = ws_client.Conn.SetReadDeadline(time.Now().Add(WS_PONG_WAIT_SECONDS * time.Second))
+	}
+}
+
+// WritePump sends queued messages and periodic keepalive pings to the client.
+func (h *Ws_Hub) WritePump(ws_client *Ws_Client, ws_space *Ws_Space) {
+	ticker := time.NewTicker(WS_PING_INTERVAL_SECONDS * time.Second)
+	defer func() {
+		ticker.Stop()
+		remaining := h.UnregisterClient(ws_space, ws_client)
+		_ = ws_client.Conn.Close()
+		if remaining > 0 {
+			h.BroadcastPresence(ws_space, remaining)
+		}
 	}()
 
 	for {
 		select {
 		case message, ok := <-ws_client.Send:
+			_ = ws_client.Conn.SetWriteDeadline(time.Now().Add(WS_WRITE_WAIT_SECONDS * time.Second))
 			if !ok {
-				// 채널이 닫혔으면 연결을 종료합니다.
-				ws_client.Conn.WriteMessage(websocket.CloseMessage, []byte{})
+				_ = ws_client.Conn.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""))
 				return
 			}
 
-			// 메시지를 클라이언트로 전송합니다.
 			w, err := ws_client.Conn.NextWriter(websocket.TextMessage)
 			if err != nil {
 				return
 			}
-			w.Write(message)
-
+			if _, err := w.Write(message); err != nil {
+				_ = w.Close()
+				return
+			}
 			if err := w.Close(); err != nil {
+				return
+			}
+
+		case <-ticker.C:
+			_ = ws_client.Conn.SetWriteDeadline(time.Now().Add(WS_WRITE_WAIT_SECONDS * time.Second))
+			if err := ws_client.Conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				return
 			}
 		}
 	}
 }
 
-// 메시지를 게시글의 모든 클라이언트에게 브로드캐스트합니다.
+// Broadcast sends a message to all connected clients in ws_space.
 func (h *Ws_Hub) Broadcast(message []byte, ws_space *Ws_Space) {
 	ws_space.Mu.Lock()
 	defer ws_space.Mu.Unlock()
 	for ws_client := range ws_space.Ws_clients {
 		select {
-		case ws_client.Send <- message: //message를 전송함
+		case ws_client.Send <- message:
 		default:
-			// 클라이언트가 메시지를 받을 수 없으면 연결을 종료합니다.
-			log.Println("ws client close 됨")
-			close(ws_client.Send)
+			log.Println("ws client slow/closed, disconnecting")
 			delete(ws_space.Ws_clients, ws_client)
+			ws_client.CloseSend()
 		}
 	}
 }

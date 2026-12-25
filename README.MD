@@ -2,99 +2,54 @@
 
 ## 소개
 
-cciicc는 웹 기반 실시간 연동 파일, 텍스트 공유 플랫폼입니다. 강의실, 회의실과 같이 단체로 대화를 하며 공통의 정보를 열람해야 할 때 유용하게 사용할 수 있습니다. 웹 표준을 준수하여 다양한 디바이스에서 동일한 기능을 제공합니다.
-
-## 개발 배경
-- 대면 상황에서 온라인 자료 접근의 불편함 해소
-- 교육 현장에서의 정보 공유 효율성 증대
-- 온라인 회의 시 자료 공유의 품질 향상
-
-## 설치 및 구성
-
-### 1. requirements
-- Go언어 1.23 이상
-
-### 2. git clone
-```bash
-git clone https://github.com/imdhson/cciicc.cc.git ; 
-cd cciicc.cc ;
-```
-
-### 3. 환경 변수 수정하기
-
-서버 실행 전 환경 변수에 BASE_URL을 설정해야 합니다.
-
-그리고 https(SSL) 통신을 활성화 하려면 [main.go](main.go)에서
-```
-go http.ListenAndServeTLS(":"+strconv.Itoa(SSLPORT), "certkey", "key", mux)
-```
-
-'certkey'와 'key'문자열을 시스템에 위치한 .pem 파일로 수정하여야 합니다.
-
-[certbot](https://certbot.eff.org/)을 사용해서 키를 발급받으시면 아래 위치에 저장됩니다. 참조하세요.
-```
-Certificate is saved at: /etc/letsencrypt/live/도메인명/fullchain.pem
-Key is saved at:         /etc/letsencrypt/live/도메인명/privkey.pem
-```
-
-### 4. 서버 실행하기
-아래 명령어를 사용하여 프로젝트를 설치하고 실행합니다:
-```bash
-go run main.go ;
-```
-### 5. 접속하기
-모던 웹 브라우저를 열고 [http://localhost:8000](http://localhost:8000) 에 접속하세요.
+cciicc는 로그인 없이 3초 만에 공간을 만들고, 짧은 코드(`cciicc.cc/a123`)와 QR 코드로 다수의 참여자와 자료·의견을 실시간 동기화하는 웹 플랫폼입니다. 강의실, 세미나, 회의실에서 공통의 자료를 보며 소통할 때 최적화되어 있습니다.
 
 ## 주요 기능
 
-- 다수의 사용자들이 호스트가 주최한 웹 공간에 참여
-- 호스트는 텍스트, 비디오, 이미지, 오디오 등 파일을 업로드
-- 게스트는 호스트와 파일을 자동으로 실시간 열람 가능
-- 게스트는 텍스트 형태로 채팅 전송 가능
-- QR 코드로 호스트가 만든 공간에 빠른 방문
-- 호스트가 만든 공간을 위한 쉬운 URL 주소 자동 생성
+- **실시간 멀티미디어 자료 동기화**: PDF(페이지 동기화·키보드 탐색·확대/축소), 이미지(확대/축소), 동영상·오디오(재생/일시정지/탐색 실시간 동기화 + 자동재생 차단 복구), 텍스트·공지·링크(안전한 마크다운·자동 링크 렌더링)
+- **프레젠테이션 집중 미니멀 UI**: 화면 최대화 뷰어, 라이트/다크 모드(`color-scheme` & 수동 전환), 전체화면, 호스트 드래그 앤 드롭 업로드(최대 300MB, 진행률 표시)
+- **게스트 자유 열람 & 동기화 토글**: 게스트가 호스트 화면을 자동 추적하거나 잠시 끄고 자유롭게 이전 페이지를 본 뒤 다시 호스트 화면으로 복귀 가능
+- **실시간 채팅 & 이모지 반응**: 접이식 전체 채팅 기록 패널(닉네임·HOST 배지·시각 표시, 한글 IME 안전 입력), 플로팅 자막 ON/OFF 토글, 실시간 이모지 리액션
+- **실시간 접속자 수 & 자동 재연결**: LIVE 참여자 수 표시 및 WebSocket Keepalive·자동 재연결
+- **호스트 공간 관리**: 선택적 입장 비밀번호(PIN), 기록 내보내기(Markdown / TXT / JSON), 공간 즉시 종료 및 1시간 유휴 시 자동 영구 파기
 
-## 발표, 구동 영상
-### Youtube:
-[![Video Title](https://img.youtube.com/vi/6xaHcNrjRQ8/0.jpg)](https://www.youtube.com/watch?v=6xaHcNrjRQ8)
+## 설치 및 실행
+
+### 1. 요구 사항
+- Go 1.21 이상 (권장 1.23+)
+
+### 2. 환경 변수 설정
+
+| 변수명 | 설명 | 기본값 |
+|---|---|---|
+| `BASE_URL` | **(필수)** 서비스 외부 접속 URL (예: `https://cciicc.cc`, `http://localhost:8000`) | - |
+| `PORT` | HTTP 리슨 포트 | `80` |
+| `SSL_PORT` | HTTPS 리슨 포트 (`ENABLE_TLS=true`일 때) | `443` |
+| `ENABLE_TLS` | Go 서버에서 직접 TLS 종료 여부 (Caddy/Nginx 리버스 프록시 사용 시 `false`) | `false` |
+| `TLS_CERT` / `TLS_KEY` | 직접 TLS 종료 시 인증서/키 경로 | `certkey` / `key` |
+| `CSRF_AUTH_KEY` | 32바이트 CSRF 서명 키 (미설정 시 `.csrf_key` 자동 생성·유지) | 자동 생성 |
+| `CSRF_TRUSTED_ORIGIN` | 추가 허용 Origin 호스트 (쉼표 구분, `BASE_URL` 호스트는 자동 포함) | - |
+| `MAX_UPLOAD_MB` | 최대 파일 업로드 크기 (MB, 1~1024) | `300` |
+
+### 3. 실행
+```bash
+export BASE_URL="http://localhost:8000"
+export PORT="8000"
+go run main.go
+```
+또는 `./run.sh` (Linux/macOS), `.\run.ps1` (Windows)를 사용하세요.
 
 ## 라이선스
 
 이 프로젝트는 [MIT license](LICENSE.md) 하에 배포됩니다.
 
-### dependency
-
-#### go-qrcode
-
-[go-qrcode](https://github.com/skip2/go-qrcode.git) | MIT license
-
-#### pdf.js
-[pdf.js](https://github.com/mozilla/pdf.js.git) | Apache-2.0 license
-
+### 오픈소스 의존성
+- [go-qrcode](https://github.com/skip2/go-qrcode) (MIT)
+- [gorilla/websocket](https://github.com/gorilla/websocket) (BSD-2-Clause)
+- [gorilla/csrf](https://github.com/gorilla/csrf) (BSD-3-Clause)
+- [gorilla/securecookie](https://github.com/gorilla/securecookie) (BSD-3-Clause)
+- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0)
 
 ## 연락처
 
-개발자: 손동휘
-
-손동휘 이메일: mail@imdhson.com
-
-Instagram: @imdhson
-
-GitHub: [https://github.com/imdhson](https://github.com/imdhson)
-
-## memo
-```
-<h1>cciicc server source code</h1>
-<br>
-import qrcode "github.com/skip2/go-qrcode"    https://github.com/skip2/go-qrcode
-<br>
-systemctl 사용시 cli 비활성화해야함. 안그럼 무한 입력리턴 발생
-
-<br><br>
-https://certbot.eff.org/instructions?ws=other&os=debianbuster
-<br>
-ssl은 listenandservetls에서 키 연결하면됨.<br> 현재 certbot으로 저장된 위치에서 수행중
-<br>
-Certificate is saved at: /etc/letsencrypt/live/cciicc.cc/fullchain.pem
-Key is saved at:         /etc/letsencrypt/live/cciicc.cc/privkey.pem
-```
+- 개발자: 손동휘 (`mail@imdhson.com`, GitHub: [@imdhson](https://github.com/imdhson))

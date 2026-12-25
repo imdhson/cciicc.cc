@@ -2,35 +2,26 @@
 <html lang="ko">
 
 <head>
-
-	<title>{{.Error_title}}</title>
-
-	<meta charset="utf-8">
-	<meta http-equiv="X-UA-Compatible" content="IE=edge">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<!-- The above 3 meta tags *must* come first in the head; any other head content must come *after* these tags -->
-
-	<!-- Bootstrap -->
-	<link rel="stylesheet" href="/assets/lib/bootstrap.min.css">
-
-	<!-- Custom stlylesheet -->
-	<link type="text/css" rel="stylesheet" href="/assets/error/style.css" />
-
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/assets/theme.js"></script>
+  <title>{{.Error_title}} - {{.Service_name}}</title>
+  <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
-
-	<div class="vertical-center">
-		<div class="container">
-			<div id="notfound" class="text-center ">
-				<h1>😮</h1>
-				<h2>{{.Error_title}}</h2>
-				<p>{{.Error_content}}</p>
-				<a href="/">{{.Error_main}}</a>
-			</div>
-		</div>
-	</div>
-
+  <section class="bodysection" style="text-align: center;">
+    <div style="font-size: 3rem; margin-bottom: 8px;" aria-hidden="true">😮</div>
+    <h1 style="margin: 0 0 8px; font-size: 1.6rem; color: var(--brand);">{{.Error_title}}</h1>
+    <p class="subtitle" style="margin-bottom: 24px;">{{.Error_content}}</p>
+    <a href="/" class="mainbutton">{{.Error_main}}</a>
+    <footer>
+      <a href="/assets/terms.html">
+        <p>{{.Footer_terms}}</p>
+      </a>
+    </footer>
+  </section>
 </body>
 
 </html>

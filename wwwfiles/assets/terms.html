@@ -1,71 +1,57 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="ko">
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <script src="/assets/theme.js"></script>
   <title>cciicc.cc - 이용약관</title>
-  <style>
-    @import url('/assets/main.css');
-  </style>
+  <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
-  <section class="bodysection">
+  <section class="bodysection bodysection--wide">
+    <div class="top-utility">
+      <button type="button" class="icon-btn" data-theme-toggle aria-label="테마 전환">
+        <span data-theme-icon aria-hidden="true">🌙</span>
+      </button>
+    </div>
+
     <header>
       <a href="/">
-        <h1>cciicc</h1>
+        <h1>cciicc.cc</h1>
       </a>
+      <p class="subtitle">이용약관과 개인정보 보호 정책</p>
     </header>
-    <main>
-      <p>이용약관과 개인정보 보호 정책</p>
-    </main>
 
     <article>
       <h2>이용 약관</h2>
       <h3>개요</h3>
-      <p>본 서비스는 분리된 공간에서 텍스트 등을 다수의 사용자와 주고받을 수 있는 서비스입니다.</p>
+      <p>본 서비스는 분리된 실시간 웹 공간에서 문서(PDF), 이미지, 오디오, 동영상, 텍스트 및 채팅을 다수의 사용자와 즉시 공유할 수 있는 서비스입니다.</p>
       <h3>용어와 정의</h3>
       <p>provider : cciicc.cc를 운영하는 자</p>
       <p>user : cciicc.cc를 사용하는 자</p>
-      <p>host : space를 새로 생성하여 입장하는 user</p>
-      <p>guest : 이미 만들어진 space에 입장하는 user</p>
-      <p>comment : 각 space에 존재하는 데이터.(주제, 아이디어, 대화 등)</p>
-      <p>space: user들이 집합되어 있으며 user가 참여하고 있는 하나의 공간. user와 comment 데이터를 포함함.</p>
+      <p>host : space를 새로 생성하여 자료 공유 및 공간 관리를 수행하는 user</p>
+      <p>guest : 이미 만들어진 space에 코드 또는 QR로 입장하는 user</p>
+      <p>space : user들이 참여하여 자료와 채팅을 주고받는 임시 공간</p>
       <h3>쿠키의 이용</h3>
-      <p>본 서비스는 서비스 제공을 위해 사용자 식별을 목적으로 웹브라우저의 cookie를 사용합니다. cciicc.cc를 이용하는 것은 cookie 사용에 동의하는 것으로 간주됩니다.</p>
-      <h3>베타 서비스</h3>
-      <p>본 서비스는 충분한 테스트가 이루어지지 않는 베타 서비스 입니다. 중대한 작업을 본 서비스에서 수행하는 것은 권장되지 않으며, 서비스 이용 중 재산상의 손해 등이 발생하여도 provider가 책임지지
-        않습니다.</p>
+      <p>본 서비스는 세션 식별 및 보안(CSRF 방지)을 목적으로 웹 브라우저 쿠키를 사용합니다. cciicc.cc를 이용하는 것은 필수 쿠키 사용에 동의하는 것으로 간주됩니다.</p>
+      <h3>서비스 성격 및 면책</h3>
+      <p>본 서비스는 짧은 시간 동안 유지되는 휘발성 공유 도구입니다. 중요한 파일이나 대화 내용은 반드시 호스트가 직접 백업·내보내기 해 두시기 바라며, 데이터 자동 삭제 등으로 인한 손해에 대해 provider는 책임을 지지 않습니다.</p>
       <h3>이용자 간 분쟁</h3>
-      <p>본 서비스는 서버 측에서 데이터가 지극히 짧은 시간 동안 유지되고, 
-        로그인이 존재하지 않아 이용자 간의 분쟁이 생기더라도 provider가 분쟁을 제지하거나 관련한 데이터를 보존, 제공 할 수 없습니다.
-      </p>
+      <p>본 서비스는 별도의 회원 가입 없이 익명으로 운영되며 데이터가 짧은 시간 후 파기되므로, 이용자 간 분쟁에 대해 provider가 개입하거나 관련 데이터를 보존·제공할 수 없습니다.</p>
     </article>
 
-    <article style="margin-top: 50px;">
+    <article>
       <h2>개인정보 보호 정책</h2>
-      <h3>개인정보의 생성</h3>
-      <p>host, guest로 space에 입장 할 때 동시에 고유한 식별자가 발급됩니다.
-        식별자와 연관된 데이터는 user 이름(nickname), host 여부, 참가 중인 space의 id값이 있습니다.
-      </p>
-      <h3>개인정보의 활용</h3>
-      <p>user가 정상적으로 서비스를 이용할 수 있도록 고유 식별자를 이용하여 필요한 데이터를 서버에서 전송하게 됩니다. 해당 목적 이외로 사용되지 않습니다.</p>
-      <p>space에 저장된 comment에는 user 이름(nickname), 본문 내용, 좋아요 개수, 배경 색상등이 저장되어 활용되게 됩니다. 해당 목적 이외로 사용되지 않습니다.</p>
-      <h3>개인정보의 파기</h3>
-      <p>유휴 space의 파기: space에서 1시간 이상 새로운 comment, 좋아요 전송 등이 일어나지 않으면 해당 space를 삭제하게 됩니다. space의 포함된 모든 데이터가 삭제됩니다.
-        space를 삭제할 때 별도의 백업 절차 없이 실제 데이터를 완전히 서버에서 삭제하게 됨으로 복구가 불가능합니다.
-      </p>
-      <p>유휴 user의 파기: space의 삭제를 수행 할 때 참가 중인 space의 id값이 같은 user를 삭제하게 됩니다. user의 포함된 모든 데이터가 삭제됩니다.
-        user를 삭제할 때 별도의 백업 절차 없이 실제 데이터를 완전히 서버에서 삭제하게 됨으로 복구가 불가능합니다.
-      </p>
-      <p>유휴 space, user를 찾는 과정은 서버에서 정기적으로 수행하게 됩니다. 따라서 정확히 1시간이 지난 직후에 삭제되지 않을 수 있습니다.
-        서버 환경에 따라 최대 1시간 지연될 수 있습니다. 따라서 마지막 상호작용 이후 최대 2시간이 지난 이후 삭제될 수 있습니다.</p>
+      <h3>생성 및 활용되는 정보</h3>
+      <p>space에 입장할 때 임의의 세션 식별자가 발급되며, 입력한 닉네임, host 여부, 참여 중인 space ID가 서비스 제공 목적에 한해 임시로 보관됩니다. PIN 비밀번호를 설정한 경우 단방향 해시 형태로만 저장됩니다.</p>
+      <h3>데이터 파기</h3>
+      <p>유휴 space 파기: 마지막 상호작용(채팅, 이모지, 자료 공유, 페이지 이동, 미디어 동기화) 이후 1시간 이상 활동이 없으면 해당 space와 업로드된 파일, QR 코드, 채팅, 참여자 세션이 서버에서 영구 삭제되며 복구할 수 없습니다. 호스트가 '방 종료'를 실행한 경우 즉시 파기됩니다.</p>
     </article>
 
-    <article style="margin-top: 50px;">
+    <article>
       <h2>오픈소스 라이선스 고지</h2>
       <p>본 서비스는 다음과 같은 오픈소스 소프트웨어를 사용하고 있습니다.</p>
       <ul>
@@ -75,15 +61,14 @@
         <li><strong>gorilla/csrf</strong> - BSD-3-Clause License (Copyright (c) 2023 The Gorilla Authors)</li>
         <li><strong>gorilla/securecookie</strong> - BSD-3-Clause License (Copyright (c) 2023 The Gorilla Authors)</li>
         <li><strong>pdf.js</strong> - Apache License 2.0 (Copyright (c) Mozilla Foundation)</li>
-        <li><strong>Bootstrap</strong> - MIT License (Copyright (c) 2011-2018 Twitter, Inc. / The Bootstrap Authors)</li>
       </ul>
     </article>
 
     <footer>
       <a href="/">
-        <p>ⓒ cciicc.cc</p>
+        <p>← cciicc.cc 홈으로</p>
       </a>
-      <p>made by <a href="http://imdhson.com">imdhson.com</a></p>
+      <p>made by <a href="https://imdhson.com" target="_blank" rel="noopener noreferrer">imdhson.com</a></p>
     </footer>
   </section>
 </body>

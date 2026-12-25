@@ -1,15 +1,41 @@
 package types
 
 const (
-	SESSION_EXPIRE_DURATION_HOURS        = 1
-	AUTOREMOVE_UNUSED_SPACE_HOURS        = 1
-	WHEN_SPACENAME_EMPTY          string = "new space" // space name을 입력하지 않았을 때 기본값
-	WHEN_USERNAME_EMPTY           string = "user: "    //user name을 입력하지 않았을 때 기본값
+	SESSION_EXPIRE_DURATION_HOURS = 6
+	AUTOREMOVE_UNUSED_SPACE_HOURS = 1
+	WHEN_SPACENAME_EMPTY          = "새 스페이스"
+	WHEN_USERNAME_EMPTY           = "참여자 "
+
+	DEFAULT_MAX_UPLOAD_MB    = 300
+	MAX_SPACES               = 1000
+	MAX_CHATS_PER_SPACE      = 2000
+	MAX_WS_CLIENTS_PER_SPACE = 500
+	MAX_SPACENAME_RUNES      = 60
+	MAX_USERNAME_RUNES       = 30
+	MAX_CHAT_RUNES           = 500
+	MAX_TEXT_TITLE_RUNES     = 100
+	MAX_TEXT_CONTENT_RUNES   = 20000
+	MAX_PIN_RUNES            = 20
+
+	WS_PING_INTERVAL_SECONDS = 30
+	WS_PONG_WAIT_SECONDS     = 60
+	WS_WRITE_WAIT_SECONDS    = 10
+	WS_MAX_MESSAGE_BYTES     = 4096
 )
 
-var (
+var AllowedEmojis = map[string]bool{
+	"👍": true,
+	"❤️": true,
+	"👏": true,
+	"❓": true,
+	"😂": true,
+	"🔥": true,
+	"🎉": true,
+	"👀": true,
+}
 
-	// KR default values, will be updated by messages.json
+var (
+	// KR default values, updated by messages.json when present
 	SERVICE_NAME   string = "cciicc.cc"
 	SERVICE_DETAIL string = "주제나 아이디어를 쉽게 공유할 수 있어요. 교육현장이나 회의 등의 환경에서 도움이 될거예요. 간편하게 익명으로 채팅을 할 수도 있어요."
 	FOOTER_TERMS   string = "cciicc 이용시 약관과 쿠키 사용에 동의하는 것임"
@@ -27,7 +53,7 @@ var (
 
 	GUEST_DETAIL         string = "Guest로 시작하기"
 	GUEST_SPACEID        string = "Space ID 입력"
-	GUEST_SPACEID_INPUT  string = "Host가 제공한 Space ID를 입력하세요. 예) " //ex) 이후에 임의의 코드가 나옴
+	GUEST_SPACEID_INPUT  string = "Host가 제공한 Space ID를 입력하세요. 예) "
 	GUEST_USERNAME       string = "당신의 닉네임"
 	GUEST_USERNAME_INPUT string = "당신의 닉네임을 입력하세요"
 	GUEST_FORM_BUTTON    string = "space 입장하기"

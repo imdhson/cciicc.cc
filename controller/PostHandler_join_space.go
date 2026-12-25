@@ -1,8 +1,8 @@
 package controller
 
 import (
-	"html"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -11,44 +11,53 @@ import (
 )
 
 func PostHandler_join_space(w http.ResponseWriter, r *http.Request) {
-	//guest로 부터 post 요청을 받아서 user을 생성 한 이후, /space로 리다이렉트
-
-	form_space_id := strings.ToLower(html.EscapeString(r.FormValue("spaceId")))
-	form_user_name := html.EscapeString(r.FormValue("userName"))
-	if form_user_name == "" { //이름 미 지정시
-		form_user_name = types.WHEN_USERNAME_EMPTY + service.Random_space_id_generator()
-	}
-
-	_, form_space_id_valid := service.GetSpaceFrom_space_id(form_space_id)
-	if form_user_name == "" || !form_space_id_valid { //username이 없거나, spaceid가 유효하지 아니하면 에러
-		http.Redirect(w, r, "/error", http.StatusFound)
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	//랜덤 세션키 생성(space_id 기반)
-	sessionkeyStr := service.Random_sessionkey_generator(form_space_id)
 
-	session := http.Cookie{
-		Name:     "ub_session",
-		Value:    sessionkeyStr,
-		Expires:  time.Now().Add(time.Hour * types.SESSION_EXPIRE_DURATION_HOURS),
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-		HttpOnly: true,
+	if !service.JoinSpaceLimiter.Allow(service.GetIP(r)) {
+		http.Redirect(w, r, "/guest?err=rate", http.StatusFound)
+		return
 	}
-	http.SetCookie(w, &session)
+
+	formSpaceID := strings.ToLower(TruncateRunes(r.FormValue("spaceId"), 32))
+	formUserName := TruncateRunes(r.FormValue("userName"), types.MAX_USERNAME_RUNES)
+	formPin := TruncateRunes(r.FormValue("spacePin"), types.MAX_PIN_RUNES)
+
+	if formUserName == "" {
+		formUserName = types.WHEN_USERNAME_EMPTY + service.Random_space_id_generator()
+	}
+
+	if formSpaceID == "" {
+		http.Redirect(w, r, "/guest?err=notfound", http.StatusFound)
+		return
+	}
+
+	exists, hasPin, pinValid := service.CheckSpacePin(formSpaceID, formPin)
+	if !exists {
+		http.Redirect(w, r, "/guest?err=notfound&spaceId="+url.QueryEscape(formSpaceID), http.StatusFound)
+		return
+	}
+	if hasPin && !pinValid {
+		http.Redirect(w, r, "/guest/"+url.PathEscape(formSpaceID)+"?err=pin", http.StatusFound)
+		return
+	}
+
+	sessionKey := service.Random_sessionkey_generator(formSpaceID)
+	SetSessionCookie(w, r, sessionKey)
 
 	user := types.User{
-		User_name:            form_user_name,
-		User_sessionkey:      sessionkeyStr,
+		User_name:            formUserName,
+		User_sessionkey:      sessionKey,
 		User_isHost:          false,
-		User_related_spaceid: form_space_id,
+		User_related_spaceid: formSpaceID,
+		User_created_at:      time.Now(),
 	}
 
-	regist_success := service.UserRegist(user)
-	if regist_success {
-		http.Redirect(w, r, "/space", http.StatusFound)
+	if service.UserRegist(user) {
+		http.Redirect(w, r, "/space/"+formSpaceID, http.StatusFound)
 	} else {
 		http.Redirect(w, r, "/error", http.StatusFound)
 	}
-
 }

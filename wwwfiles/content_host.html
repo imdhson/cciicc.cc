@@ -3,79 +3,358 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <meta name="csrf-token" content="{{.CsrfToken}}">
+  <script src="/assets/theme.js"></script>
   <title>{{.Sp_name}} - {{.Service_name}}</title>
-  <style>
-    @import url('/assets/content.css');
-  </style>
-  <script src="/assets/lib/pdf.min.js"></script>
+  <link rel="stylesheet" href="/assets/content.css">
+  <script src="/assets/lib/pdf.min.js" defer></script>
+  <script src="/assets/content.js" defer></script>
 </head>
 
-<body onload="space_content_onload('{{.BaseUrl}}')">
-  <header>
-    <a href="/">
-      <h1>{{.Sp_name}}</h1>
-    </a>
-    <a href="/">
-      <h3>{{.BaseHost}}/</a><b onclick="linkCopyToClipboard('{{.Sp_id}}')" onkeydown="if(event.key==='Enter'||event.key===' ')linkCopyToClipboard('{{.Sp_id}}')" tabindex="0" role="button" aria-label="Space ID 복사">{{.Sp_id}}</b></h3>
-    <p id="content_view_count">{{.Sp_view}}</p>
-    <p>{{.Content_view_count}}</p>
-    <button id="exportButton" onclick="exportData()" style="margin-left: 20px; padding: 5px 10px; background-color: #26b198; color: white; border: none; border-radius: 5px; cursor: pointer;">기록 다운로드</button>
-    <img id="QRsmall" src="{{.Sp_png_path}}" onclick="qrsmallClick()" onkeydown="if(event.key==='Enter'||event.key===' ')qrsmallClick()" tabindex="0" role="button" aria-expanded="false" aria-label="공간 접속 QR 코드 크게 보기" alt="공간 접속 QR 코드" />
+<body
+  data-base-url="{{.BaseUrl}}"
+  data-base-host="{{.BaseHost}}"
+  data-space-id="{{.Sp_id}}"
+  data-space-name="{{.Sp_name}}"
+  data-user-name="{{.User_name}}"
+  data-is-host="true"
+  data-max-upload-mb="{{.Max_upload_mb}}"
+  data-qr-path="{{.Sp_png_path}}">
+
+  <header class="top-hud">
+    <div class="hud-left">
+      <a href="/" class="brand-mark" title="홈으로">cciicc</a>
+      <h1 class="space-title" title="{{.Sp_name}}">{{.Sp_name}}</h1>
+      <button type="button" id="copy-link-btn" class="code-pill" aria-label="접속 링크 복사" title="클릭해서 초대 링크 복사">
+        <span class="code-pill__host">{{.BaseHost}}/</span><span class="code-pill__id">{{.Sp_id}}</span>
+        <span aria-hidden="true">📋</span>
+      </button>
+      {{if .Has_pin}}
+      <span class="pin-chip" title="PIN 비밀번호로 보호되는 공간입니다" aria-label="PIN 보호">🔒</span>
+      {{end}}
+    </div>
+
+    <div class="hud-right">
+      <div id="live-status-pill" class="live-pill" data-status="online" title="누적 조회 {{.Sp_view}}회">
+        <span class="live-dot" aria-hidden="true"></span>
+        <span id="online-status-text"><span id="online-count">{{.Online_count}}</span>명</span>
+      </div>
+
+      <button type="button" id="qr-open-btn" class="hud-btn" aria-label="QR 코드 크게 보기" title="QR 코드">
+        <span aria-hidden="true">QR</span>
+      </button>
+
+      <button type="button" id="share-open-btn" class="hud-btn hud-btn--primary" aria-label="자료 공유 열기">
+        <span aria-hidden="true">📤</span>
+        <span class="hud-btn__text">공유</span>
+      </button>
+
+      <button type="button" id="export-open-btn" class="hud-btn" aria-label="기록 내보내기" title="기록 내보내기">
+        <span aria-hidden="true">💾</span>
+        <span class="hud-btn__text">내보내기</span>
+      </button>
+
+      <button type="button" id="close-space-open-btn" class="hud-btn hud-btn--danger" aria-label="공간 종료" title="공간 종료">
+        <span aria-hidden="true">⏹</span>
+        <span class="hud-btn__text">종료</span>
+      </button>
+
+      <button type="button" id="chat-toggle-btn" class="hud-btn" aria-expanded="false" aria-controls="chat-drawer" aria-label="채팅 패널 열기" title="채팅">
+        <span aria-hidden="true">💬</span>
+        <span id="chat-unread-badge" class="unread-badge" hidden>0</span>
+      </button>
+
+      <button type="button" class="hud-btn hud-btn--icon" data-theme-toggle aria-label="테마 전환">
+        <span data-theme-icon aria-hidden="true">🌙</span>
+      </button>
+
+      <button type="button" id="fullscreen-btn" class="hud-btn hud-btn--icon" aria-label="전체화면 전환" title="전체화면 (F)">
+        <span aria-hidden="true">⛶</span>
+      </button>
+    </div>
   </header>
 
-  <div class="content-wrapper">
-    <main>
-      <div class="upload-container">
-        <button id="uploadToggle" aria-expanded="false" aria-controls="uploadArea" onclick="uploadToggle_onclick()">업로드 열기</button>
-        <div id="uploadArea" class="form-floating">
-          <label for="fileInput" class="visually-hidden">파일 선택</label>
-          <input type="file" id="fileInput" placeholder=" ">
-          <button id="uploadButton" onclick="uploadFile()">업로드</button>
+  <div class="workspace">
+    <main class="stage" id="presentation-stage">
+      <!-- Empty State -->
+      <section id="empty-state" class="empty-state">
+        <div class="empty-state__icon" aria-hidden="true">🎯</div>
+        <h2 class="empty-state__title">발표나 공유를 시작해보세요</h2>
+        <p class="empty-state__desc">PDF, 이미지, 동영상, 오디오 파일을 화면에 끌어다 놓거나, 텍스트·링크 공지를 실시간으로 띄울 수 있습니다.</p>
+        <div class="empty-state__actions">
+          <button type="button" id="empty-upload-btn" class="hud-btn hud-btn--primary">📁 파일 업로드</button>
+          <button type="button" id="empty-text-btn" class="hud-btn">📝 텍스트·링크 공유</button>
         </div>
-      </div>
-      <div id="pdf-viewer">
-        <div id="pdf-controls">
-          <button id="prev-page" onclick="onPrevPage()">이전</button>
-          <span id="page-num" aria-live="polite" aria-atomic="true"></span>
-          <button id="next-page" onclick="onNextPage()">다음</button>
+      </section>
+
+      <!-- PDF Viewer -->
+      <section id="pdf-viewer" class="viewer-pane" hidden aria-label="PDF 뷰어">
+        <div id="pdf-scroll-wrap">
+          <canvas id="pdf-render"></canvas>
         </div>
-        <canvas id="pdf-render"></canvas>
-      </div>
-      <div id="media-viewer" style="display: none;">
-        <!-- Media content will be loaded here -->
-      </div>
-      <div id="empty-state" class="empty-state">
-        <div class="empty-state-icon">📁</div>
-        <p>왼쪽 상단의 '업로드 열기'를 눌러 파일을 공유해보세요!</p>
-      </div>
+      </section>
+
+      <!-- Image Viewer -->
+      <section id="media-image-viewer" class="viewer-pane" hidden aria-label="이미지 뷰어">
+        <div id="image-scroll-wrap">
+          <img id="shared-image" alt="호스트가 공유한 이미지">
+        </div>
+      </section>
+
+      <!-- Video / Audio Viewer -->
+      <section id="media-av-viewer" class="viewer-pane" hidden aria-label="미디어 플레이어">
+        <div id="av-card" class="av-card">
+          <video id="shared-video" playsinline hidden></video>
+          <div id="audio-visual" class="audio-visual" hidden>
+            <div class="audio-visual__icon" aria-hidden="true">🎵</div>
+            <div id="audio-file-name" class="audio-visual__name">오디오</div>
+            <div class="audio-visual__sub">호스트 재생 상태가 모든 참여자에게 실시간 동기화됩니다</div>
+          </div>
+          <audio id="shared-audio" hidden></audio>
+        </div>
+      </section>
+
+      <!-- Text / Notice / Link Viewer -->
+      <section id="text-viewer" class="viewer-pane" hidden aria-label="공유된 텍스트">
+        <article class="text-card">
+          <div class="text-card__header">
+            <h2 id="shared-text-title" class="text-card__title">공지</h2>
+            <div style="display: flex; gap: 6px;">
+              <button type="button" id="copy-text-btn" class="hud-btn">📋 복사</button>
+              <button type="button" id="edit-text-btn" class="hud-btn">✏️ 수정</button>
+            </div>
+          </div>
+          <div id="shared-text-body" class="text-card__body"></div>
+        </article>
+      </section>
     </main>
 
-    <div id="emoji-container" style="display: flex; justify-content: center; gap: 10px; margin-bottom: 10px;">
-      <button type="button" onclick="sendEmoji('👍')" class="emoji-btn" aria-label="좋아요">👍</button>
-      <button type="button" onclick="sendEmoji('❤️')" class="emoji-btn" aria-label="하트">❤️</button>
-      <button type="button" onclick="sendEmoji('👏')" class="emoji-btn" aria-label="박수">👏</button>
-      <button type="button" onclick="sendEmoji('❓')" class="emoji-btn" aria-label="질문">❓</button>
-      <button type="button" onclick="sendEmoji('😂')" class="emoji-btn" aria-label="웃음">😂</button>
-    </div>
-    <form id="comment_form" onsubmit="return false;">
-      <input type="text" id="comment" name="chat" placeholder="{{.User_name}}:" aria-label="채팅 메시지 입력" autofocus
-        onkeypress="addComment_form(event)" required>
-      <button type="button" onclick="addComment_form(-1)">{{.Content_send}}</button>
-    </form>
+    <!-- Non-Modal Chat Drawer -->
+    <aside id="chat-drawer" class="chat-drawer" aria-label="실시간 채팅">
+      <div class="chat-drawer__header">
+        <h2 class="chat-drawer__title">채팅</h2>
+        <div class="chat-drawer__tools">
+          <button type="button" id="floating-toggle-btn" class="hud-btn" aria-pressed="true" title="화면 위 플로팅 자막 켜기/끄기">자막 ON</button>
+          <button type="button" id="chat-close-btn" class="hud-btn hud-btn--icon" aria-label="채팅 패널 닫기">✕</button>
+        </div>
+      </div>
+
+      <div id="chat-list" class="chat-list" role="log" aria-live="polite" aria-relevant="additions">
+        <p id="chat-empty" class="chat-empty">아직 메시지가 없습니다. 첫 인사를 남겨보세요!</p>
+      </div>
+
+      <form id="comment_form" class="chat-form">
+        <label for="comment" class="visually-hidden">채팅 메시지 입력</label>
+        <input type="text" id="comment" name="chat" maxlength="500" placeholder="{{.User_name}} (HOST):" autocomplete="off" required>
+        <button type="submit" id="comment-submit-btn">{{.Content_send}}</button>
+      </form>
+    </aside>
   </div>
 
-  <footer>
-    <a href="/assets/terms.html">
-      <p>{{.Footer_terms}}</p>
-    </a>
-  </footer>
-  <div id="overlay"></div>
-  <div id="popup" aria-live="polite" aria-atomic="true"></div>
-  <div id="message-container" aria-live="polite" aria-atomic="true"></div>
+  <!-- Floating Bottom Control Dock -->
+  <div class="bottom-dock-wrap">
+    <!-- PDF Dock -->
+    <div id="pdf-controls" class="dock-pill" hidden>
+      <button type="button" id="prev-page" class="dock-btn" aria-label="이전 페이지">◀</button>
+      <span id="page-num" class="dock-label" aria-live="polite" aria-atomic="true">1 / 1</span>
+      <button type="button" id="next-page" class="dock-btn" aria-label="다음 페이지">▶</button>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <button type="button" id="pdf-zoom-out" class="dock-btn" aria-label="축소">−</button>
+      <button type="button" id="pdf-zoom-reset" class="dock-btn" aria-label="배율 초기화">100%</button>
+      <button type="button" id="pdf-zoom-in" class="dock-btn" aria-label="확대">+</button>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <a href="/space/file?download=1" class="dock-btn" aria-label="PDF 다운로드" title="원본 다운로드">⬇</a>
+    </div>
+
+    <!-- Image Dock -->
+    <div id="image-controls" class="dock-pill" hidden>
+      <button type="button" id="img-zoom-out" class="dock-btn" aria-label="이미지 축소">−</button>
+      <button type="button" id="img-zoom-reset" class="dock-btn" aria-label="이미지 배율 초기화">100%</button>
+      <button type="button" id="img-zoom-in" class="dock-btn" aria-label="이미지 확대">+</button>
+      <span class="dock-divider" aria-hidden="true"></span>
+      <a href="/space/file?download=1" class="dock-btn" aria-label="이미지 다운로드" title="원본 다운로드">⬇</a>
+    </div>
+
+    <!-- Audio / Video Dock (Host) -->
+    <div id="media-controls" class="dock-pill" hidden>
+      <button type="button" id="play-pause-btn" class="dock-btn dock-btn--accent" aria-label="재생">▶</button>
+      <input type="range" id="progress-bar" class="progress-bar" value="0" min="0" max="100" step="0.1" aria-label="재생 위치">
+      <span id="time-display" class="dock-label">0:00 / 0:00</span>
+      <button type="button" id="mute-btn" class="dock-btn" aria-label="음소거">🔊</button>
+      <input type="range" id="volume-bar" class="volume-bar" value="1" min="0" max="1" step="0.05" aria-label="볼륨">
+      <a href="/space/file?download=1" class="dock-btn" aria-label="미디어 다운로드" title="원본 다운로드">⬇</a>
+    </div>
+
+    <!-- Text Dock -->
+    <div id="text-controls" class="dock-pill" hidden>
+      <button type="button" id="text-size-down" class="dock-btn" aria-label="글자 작게">A−</button>
+      <button type="button" id="text-size-up" class="dock-btn" aria-label="글자 크게">A+</button>
+    </div>
+
+    <!-- Quick Emoji Reactions -->
+    <div id="emoji-container" class="dock-pill" aria-label="빠른 이모지 반응">
+      <button type="button" class="emoji-btn" data-emoji="👍" aria-label="좋아요">👍</button>
+      <button type="button" class="emoji-btn" data-emoji="❤️" aria-label="하트">❤️</button>
+      <button type="button" class="emoji-btn" data-emoji="👏" aria-label="박수">👏</button>
+      <button type="button" class="emoji-btn" data-emoji="❓" aria-label="질문">❓</button>
+      <button type="button" class="emoji-btn" data-emoji="😂" aria-label="웃음">😂</button>
+      <button type="button" class="emoji-btn" data-emoji="🔥" aria-label="최고">🔥</button>
+    </div>
+  </div>
+
+  <!-- Global Drag & Drop Overlay -->
+  <div id="global-drop-overlay" class="global-drop-overlay" hidden>
+    <div style="font-size: 2.8rem;" aria-hidden="true">📥</div>
+    <strong>파일을 여기에 놓으면 즉시 공유됩니다</strong>
+    <span style="color: var(--text-muted); font-size: 0.88rem;">PDF · 이미지 · 동영상 · 오디오 (최대 {{.Max_upload_mb}}MB)</span>
+  </div>
+
+  <!-- Native Modal: QR Code -->
+  <dialog id="qr-dialog" closedby="any" aria-labelledby="qr-dialog-title">
+    <div class="dialog-head">
+      <h1 id="qr-dialog-title">공간 초대 QR 코드</h1>
+      <form method="dialog">
+        <button type="submit" class="hud-btn hud-btn--icon" aria-label="닫기" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="dialog-body qr-preview">
+      <img id="qr-dialog-img" src="{{.Sp_png_path}}" alt="공간 접속 QR 코드">
+      <div class="qr-url">{{.BaseUrl}}/{{.Sp_id}}</div>
+      {{if .Has_pin}}
+      <span class="field-hint">🔒 입장 시 호스트가 설정한 PIN 비밀번호가 필요합니다.</span>
+      {{end}}
+      <button type="button" id="qr-copy-link-btn" class="hud-btn hud-btn--primary">📋 초대 링크 복사</button>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Host Share (File / Text) -->
+  <dialog id="share-dialog" closedby="any" aria-labelledby="share-dialog-title">
+    <div class="dialog-head">
+      <h1 id="share-dialog-title">자료 실시간 공유</h1>
+      <form method="dialog">
+        <button type="submit" class="hud-btn hud-btn--icon" aria-label="닫기">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab-btn" role="tab" id="tab-file" aria-selected="true" aria-controls="panel-file">📁 파일 업로드</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-text" aria-selected="false" aria-controls="panel-text">📝 텍스트 · 링크</button>
+      </div>
+
+      <div id="panel-file" class="tab-panel" role="tabpanel" aria-labelledby="tab-file">
+        <div id="file-dropzone" class="dropzone">
+          <input type="file" id="fileInput" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.mp3,.wav,.ogg,.mp4,.webm" aria-label="공유할 파일 선택">
+          <div style="font-size: 2rem;" aria-hidden="true">📂</div>
+          <div class="dropzone__title">파일을 끌어다 놓거나 클릭해서 선택</div>
+          <div class="dropzone__meta">PDF, PNG/JPG/GIF/WebP, MP3/WAV/OGG, MP4/WebM · 최대 {{.Max_upload_mb}}MB</div>
+        </div>
+
+        <div id="selected-file-info" class="selected-file" hidden>
+          <span id="selected-file-name"></span>
+          <span id="selected-file-size" style="color: var(--text-muted); white-space: nowrap;"></span>
+        </div>
+
+        <div id="upload-progress-wrap" class="upload-progress" hidden>
+          <progress id="upload-progress-bar" value="0" max="100"></progress>
+          <div class="upload-progress__text">
+            <span id="upload-progress-label">업로드 중...</span>
+            <span id="upload-progress-pct">0%</span>
+          </div>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" id="upload-cancel-btn" class="hud-btn" hidden>취소</button>
+          <button type="button" id="uploadButton" class="hud-btn hud-btn--primary" disabled>업로드 및 공유</button>
+        </div>
+      </div>
+
+      <div id="panel-text" class="tab-panel" role="tabpanel" aria-labelledby="tab-text" hidden>
+        <form id="text-share-form" class="field-stack">
+          <label for="textTitleInput">제목 (선택)</label>
+          <input type="text" id="textTitleInput" name="title" maxlength="100" placeholder="예) 오늘의 회의 안건 / 참고 링크">
+
+          <label for="textContentInput">내용 (URL은 자동으로 클릭 가능한 링크가 됩니다)</label>
+          <textarea id="textContentInput" name="content" maxlength="20000" placeholder="# 제목, - 목록, ```코드```, https://링크 등을 자유롭게 입력하세요." required></textarea>
+
+          <div class="dialog-actions">
+            <button type="submit" id="textShareButton" class="hud-btn hud-btn--primary">실시간 화면에 표시</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Export -->
+  <dialog id="export-dialog" closedby="any" aria-labelledby="export-dialog-title">
+    <div class="dialog-head">
+      <h1 id="export-dialog-title">공간 기록 내보내기</h1>
+      <form method="dialog">
+        <button type="submit" class="hud-btn hud-btn--icon" aria-label="닫기" autofocus>✕</button>
+      </form>
+    </div>
+    <div class="dialog-body export-options">
+      <button type="button" class="export-card" data-export-format="md">
+        <div>
+          <strong>Markdown (.md)</strong>
+          <span>회의록·강의 노트로 바로 정리하기 좋은 형식</span>
+        </div>
+        <span aria-hidden="true">⬇</span>
+      </button>
+      <button type="button" class="export-card" data-export-format="txt">
+        <div>
+          <strong>텍스트 (.txt)</strong>
+          <span>어디에나 붙여넣기 쉬운 순수 텍스트 형식</span>
+        </div>
+        <span aria-hidden="true">⬇</span>
+      </button>
+      <button type="button" class="export-card" data-export-format="json">
+        <div>
+          <strong>JSON (.json)</strong>
+          <span>메타데이터와 전체 채팅 로그가 담긴 구조화 데이터</span>
+        </div>
+        <span aria-hidden="true">⬇</span>
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Close Space Confirm -->
+  <dialog id="close-space-dialog" closedby="closerequest" aria-labelledby="close-space-title">
+    <div class="dialog-head">
+      <h1 id="close-space-title">공간을 종료할까요?</h1>
+      <form method="dialog">
+        <button type="submit" class="hud-btn hud-btn--icon" aria-label="닫기">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body">
+      <p style="margin-top: 0; color: var(--text-muted); font-size: 0.92rem;">
+        공간을 종료하면 업로드된 파일, QR 코드, 채팅 기록이 서버에서 즉시 영구 삭제되며 모든 참여자의 연결이 종료됩니다.
+      </p>
+      <form method="dialog" class="dialog-actions">
+        <button type="submit" value="cancel" class="hud-btn" autofocus>취소</button>
+        <button type="submit" value="confirm" class="hud-btn hud-btn--danger">공간 즉시 종료</button>
+      </form>
+    </div>
+  </dialog>
+
+  <!-- Native Modal: Space Closed Notice -->
+  <dialog id="space-closed-dialog" closedby="none" aria-labelledby="space-closed-title">
+    <div class="dialog-head">
+      <h1 id="space-closed-title">공간이 종료되었습니다</h1>
+    </div>
+    <div class="dialog-body">
+      <p id="space-closed-reason" style="margin-top: 0; color: var(--text-muted);">호스트가 공간을 종료했습니다.</p>
+      <div class="dialog-actions">
+        <a href="/" class="hud-btn hud-btn--primary">홈으로 돌아가기</a>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Non-blocking Floating Overlays -->
+  <div id="floating-chat-layer" class="floating-chat-layer" aria-hidden="true"></div>
+  <div id="floating-emoji-layer" class="floating-emoji-layer" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 </body>
-<script src="/assets/content.js"></script>
-<script>ImHost()</script>
 
 </html>

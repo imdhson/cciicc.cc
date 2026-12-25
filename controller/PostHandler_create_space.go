@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"html"
 	"net/http"
 	"time"
 
@@ -10,41 +9,46 @@ import (
 )
 
 func PostHandler_create_space(w http.ResponseWriter, r *http.Request) {
-	form_space_name := html.EscapeString(r.FormValue("spaceName"))
-	form_user_name := html.EscapeString(r.FormValue("userName"))
-	if form_space_name == "" { //이름 미 지정시
-		form_space_name = types.WHEN_SPACENAME_EMPTY
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
 	}
-	if form_user_name == "" { //이름 미 지정시
-		form_user_name = types.WHEN_USERNAME_EMPTY + service.Random_space_id_generator()
-	}
-	space_id := service.Create_space(form_space_name)
-	if space_id == "" {
-		http.Redirect(w, r, "/error", http.StatusFound)
-	}
-	//랜덤 세션키 생성(space_id 기반)
-	sessionkeyStr := service.Random_sessionkey_generator(space_id)
 
-	session := http.Cookie{
-		Name:     "ub_session",
-		Value:    sessionkeyStr,
-		Expires:  time.Now().Add(time.Hour * types.SESSION_EXPIRE_DURATION_HOURS),
-		SameSite: http.SameSiteStrictMode,
-		Path:     "/",
-		HttpOnly: true,
+	if !service.CreateSpaceLimiter.Allow(service.GetIP(r)) {
+		http.Redirect(w, r, "/host?err=rate", http.StatusFound)
+		return
 	}
-	http.SetCookie(w, &session)
+
+	formSpaceName := TruncateRunes(r.FormValue("spaceName"), types.MAX_SPACENAME_RUNES)
+	formUserName := TruncateRunes(r.FormValue("userName"), types.MAX_USERNAME_RUNES)
+	formPin := TruncateRunes(r.FormValue("spacePin"), types.MAX_PIN_RUNES)
+
+	if formSpaceName == "" {
+		formSpaceName = types.WHEN_SPACENAME_EMPTY
+	}
+	if formUserName == "" {
+		formUserName = types.WHEN_USERNAME_EMPTY + service.Random_space_id_generator()
+	}
+
+	spaceID, err := service.Create_space_with_pin(formSpaceName, formPin)
+	if err != nil || spaceID == "" {
+		http.Redirect(w, r, "/host?err=limit", http.StatusFound)
+		return
+	}
+
+	sessionKey := service.Random_sessionkey_generator(spaceID)
+	SetSessionCookie(w, r, sessionKey)
 
 	user := types.User{
-		User_name:            form_user_name,
-		User_sessionkey:      sessionkeyStr,
+		User_name:            formUserName,
+		User_sessionkey:      sessionKey,
 		User_isHost:          true,
-		User_related_spaceid: space_id,
+		User_related_spaceid: spaceID,
+		User_created_at:      time.Now(),
 	}
-	regist_success := service.UserRegist(user)
-	if regist_success {
-		service.GenerateQRPNG(space_id)
-		http.Redirect(w, r, "/space", http.StatusFound)
+	if service.UserRegist(user) {
+		service.GenerateQRPNG(spaceID)
+		http.Redirect(w, r, "/space/"+spaceID, http.StatusFound)
 	} else {
 		http.Redirect(w, r, "/error", http.StatusFound)
 	}

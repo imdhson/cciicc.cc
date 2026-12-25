@@ -23,6 +23,7 @@
 go.work
 #custom
 *.log
+logs/
 *.data
 *.png
 !wwwfiles/assets/brand/*.png

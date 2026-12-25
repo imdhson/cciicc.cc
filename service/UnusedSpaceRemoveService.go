@@ -3,6 +3,8 @@ package service
 import (
 	"log"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"cciicc/storage"
@@ -45,29 +47,168 @@ func DeleteSpace(space_id string, reason string) bool {
 	return true
 }
 
-func UnusedSpaceRemoveService() {
-	const checkInterval = 10 * time.Minute
-	for {
-		var expiredIDs []string
+func activeSpaceIDSet() map[string]bool {
+	types.SpacesMu.RLock()
+	defer types.SpacesMu.RUnlock()
 
-		types.SpacesMu.RLock()
-		spaces := types.GetInstance_spaces()
-		now := time.Now()
-		for i := len(*spaces) - 1; i >= 0; i-- {
-			v := (*spaces)[i]
-			expireAt := v.Sp_lastupdate.Add(time.Hour * types.AUTOREMOVE_UNUSED_SPACE_HOURS)
-			if now.After(expireAt) {
-				expiredIDs = append(expiredIDs, v.Sp_id)
+	spaces := types.GetInstance_spaces()
+	active := make(map[string]bool, len(*spaces))
+	for _, s := range *spaces {
+		active[s.Sp_id] = true
+	}
+	return active
+}
+
+// CleanupStaleSessions removes expired sessions (>6h inactive) and orphan sessions
+// whose associated space no longer exists.
+func CleanupStaleSessions(now time.Time) int {
+	activeSpaces := activeSpaceIDSet()
+
+	types.UsersMu.Lock()
+	defer types.UsersMu.Unlock()
+
+	users := types.GetInstance_users()
+	usersSlice := *users
+	n := 0
+	removed := 0
+	for i := range usersSlice {
+		u := usersSlice[i]
+		if activeSpaces[u.User_related_spaceid] && !IsSessionExpired(u, now) {
+			usersSlice[n] = u
+			n++
+		} else {
+			removed++
+		}
+	}
+	for i := n; i < len(usersSlice); i++ {
+		usersSlice[i] = types.User{} // Prevent memory leak
+	}
+	*users = usersSlice[:n]
+	return removed
+}
+
+// CleanupOrphanFiles deletes leftover uploaded files, temporary upload fragments,
+// and QR PNGs that do not belong to any currently active space.
+// When immediate is true (e.g. on server startup), grace periods are bypassed.
+func CleanupOrphanFiles(now time.Time, immediate bool) int {
+	activeSpaces := activeSpaceIDSet()
+	grace := time.Second * types.ORPHAN_FILE_GRACE_PERIOD_SECONDS
+	tmpMaxAge := time.Minute * types.ORPHAN_TMP_FILE_MAX_AGE_MINUTES
+	if immediate {
+		grace = 0
+		tmpMaxAge = 0
+	}
+
+	removed := 0
+
+	// 1. Clean orphaned files and stale temp uploads under wwwfiles/host_file
+	hostDir := filepath.Join("wwwfiles", "host_file")
+	if entries, err := os.ReadDir(hostDir); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			name := entry.Name()
+			info, err := entry.Info()
+			if err != nil {
+				continue
+			}
+			age := now.Sub(info.ModTime())
+
+			if strings.HasPrefix(name, "upload-") {
+				if age >= tmpMaxAge {
+					if os.Remove(filepath.Join(hostDir, name)) == nil {
+						removed++
+					}
+				}
+				continue
+			}
+
+			dotIdx := strings.IndexByte(name, '.')
+			if dotIdx <= 0 {
+				continue
+			}
+			spaceID := name[:dotIdx]
+			if !activeSpaces[spaceID] && age >= grace {
+				if os.Remove(filepath.Join(hostDir, name)) == nil {
+					removed++
+				}
 			}
 		}
-		types.SpacesMu.RUnlock()
+	}
 
-		for _, rm_space_id := range expiredIDs {
-			log.Println("사용되지 않는 space 삭제:", rm_space_id)
-			DeleteSpace(rm_space_id, "유휴 시간이 지나 공간이 자동 종료되었습니다.")
+	// 2. Clean orphaned QR images under wwwfiles/assets/space_qr
+	qrDir := filepath.Join("wwwfiles", "assets", "space_qr")
+	if entries, err := os.ReadDir(qrDir); err == nil {
+		for _, entry := range entries {
+			if entry.IsDir() {
+				continue
+			}
+			name := entry.Name()
+			if !strings.HasSuffix(strings.ToLower(name), ".png") {
+				continue
+			}
+			info, err := entry.Info()
+			if err != nil {
+				continue
+			}
+			spaceID := name[:len(name)-4]
+			if !activeSpaces[spaceID] && now.Sub(info.ModTime()) >= grace {
+				if os.Remove(filepath.Join(qrDir, name)) == nil {
+					removed++
+				}
+			}
 		}
+	}
 
-		time.Sleep(checkInterval)
+	return removed
+}
+
+// RunCleanupCycle purges expired idle spaces, stale/orphan sessions, and orphaned disk files,
+// then immediately persists snapshots if any spaces or sessions were removed.
+func RunCleanupCycle(now time.Time, immediateOrphans bool) {
+	var expiredIDs []string
+
+	types.SpacesMu.RLock()
+	spaces := types.GetInstance_spaces()
+	for i := len(*spaces) - 1; i >= 0; i-- {
+		v := (*spaces)[i]
+		expireAt := v.Sp_lastupdate.Add(time.Hour * types.AUTOREMOVE_UNUSED_SPACE_HOURS)
+		if now.After(expireAt) {
+			expiredIDs = append(expiredIDs, v.Sp_id)
+		}
+	}
+	types.SpacesMu.RUnlock()
+
+	deletedSpaces := 0
+	for _, rm_space_id := range expiredIDs {
+		log.Println("사용되지 않는 space 삭제:", rm_space_id)
+		if DeleteSpace(rm_space_id, "유휴 시간이 지나 공간이 자동 종료되었습니다.") {
+			deletedSpaces++
+		}
+	}
+
+	deletedSessions := CleanupStaleSessions(now)
+	if deletedSessions > 0 {
+		log.Printf("만료 또는 고아 세션 %d건 정리 완료", deletedSessions)
+	}
+
+	deletedFiles := CleanupOrphanFiles(now, immediateOrphans)
+	if deletedFiles > 0 {
+		log.Printf("고아 업로드 파일/QR %d건 정리 완료", deletedFiles)
+	}
+
+	if deletedSpaces > 0 || deletedSessions > 0 {
+		SaveDatasIfEnabled()
+	}
+}
+
+func UnusedSpaceRemoveService() {
+	const checkInterval = 10 * time.Minute
+	ticker := time.NewTicker(checkInterval)
+	defer ticker.Stop()
+	for range ticker.C {
+		RunCleanupCycle(time.Now(), false)
 	}
 }
 

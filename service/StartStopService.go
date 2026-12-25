@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"cciicc/storage"
 	"cciicc/types"
@@ -63,6 +64,7 @@ func LoadMessages() {
 }
 
 func StartService() {
+	SetPersistenceEnabled(true)
 	Logger()
 	LoadMessages()
 
@@ -109,14 +111,23 @@ func StartService() {
 	_ = storage.MakeDir_space_qr()
 	_ = storage.MakeDir_host_file()
 
-	// Clean up any orphaned temporary upload files left over from interrupted uploads
-	if entries, err := os.ReadDir("wwwfiles/host_file"); err == nil {
-		for _, entry := range entries {
-			if !entry.IsDir() && len(entry.Name()) > 7 && entry.Name()[:7] == "upload-" {
-				_ = os.Remove("wwwfiles/host_file/" + entry.Name())
+	// Ensure legacy loaded sessions have an activity timestamp for sliding expiration
+	now := time.Now()
+	types.UsersMu.Lock()
+	loadedUsers := types.GetInstance_users()
+	for i := range *loadedUsers {
+		if (*loadedUsers)[i].User_last_active.IsZero() {
+			if !(*loadedUsers)[i].User_created_at.IsZero() {
+				(*loadedUsers)[i].User_last_active = (*loadedUsers)[i].User_created_at
+			} else {
+				(*loadedUsers)[i].User_last_active = now
 			}
 		}
 	}
+	types.UsersMu.Unlock()
+
+	// Immediately purge expired spaces, stale/orphan sessions, and orphaned upload/QR files on startup
+	RunCleanupCycle(now, true)
 
 	go UnusedSpaceRemoveService()
 	go RegularSave()

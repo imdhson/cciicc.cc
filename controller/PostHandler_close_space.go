@@ -18,7 +18,9 @@ func PostHandler_close_space(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	service.DeleteSpace(user.User_related_spaceid, "호스트가 공간을 종료했습니다.")
+	if service.DeleteSpace(user.User_related_spaceid, "호스트가 공간을 종료했습니다.") {
+		service.SaveDatasIfEnabled()
+	}
 	ClearSessionCookie(w, r)
 
 	WriteJSON(w, http.StatusOK, map[string]interface{}{

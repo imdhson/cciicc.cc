@@ -61,6 +61,19 @@ func RequireHostSession(r *http.Request) (types.User, bool) {
 	return user, true
 }
 
+// RefreshSessionCookieIfNeeded extends the browser session cookie when an active
+// session slides forward past the cookie refresh threshold.
+func RefreshSessionCookieIfNeeded(w http.ResponseWriter, r *http.Request) {
+	session, err := r.Cookie("ub_session")
+	if err != nil || session.Value == "" {
+		return
+	}
+	user, ok, shouldRefresh := service.TouchSessionForCookieRefresh(session.Value)
+	if ok && shouldRefresh {
+		SetSessionCookie(w, r, user.User_sessionkey)
+	}
+}
+
 func SetSessionCookie(w http.ResponseWriter, r *http.Request, sessionKey string) {
 	session := http.Cookie{
 		Name:     "ub_session",

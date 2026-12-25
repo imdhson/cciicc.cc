@@ -29,7 +29,17 @@ func URLHandler(w http.ResponseWriter, r *http.Request) {
 	case "error":
 		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
 		ErrorPageHandler(w, r)
+	case "terms":
+		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		TermsHandler(w, r)
+	case "privacy":
+		log.Printf("%v/%v", service.GetIP(r), now_url_sliced)
+		http.Redirect(w, r, "/terms#privacy", http.StatusMovedPermanently)
 	case "assets":
+		if strings.EqualFold(cleanedPath, "/assets/terms.html") {
+			http.Redirect(w, r, "/terms", http.StatusMovedPermanently)
+			return
+		}
 		AssetsHanlder(w, r, cleanedPath)
 	case "space":
 		handleSpaceRoutes(w, r, now_url_sliced)
@@ -48,6 +58,13 @@ func URLHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func handleSpaceRoutes(w http.ResponseWriter, r *http.Request, now_url_sliced []string) {
+	switch now_url_sliced[1] {
+	case "create", "join", "close":
+		// Skip sliding cookie refresh on creation, join, and explicit close
+	default:
+		RefreshSessionCookieIfNeeded(w, r)
+	}
+
 	switch now_url_sliced[1] {
 	case "":
 		SpaceHandler(w, r, now_url_sliced[1])

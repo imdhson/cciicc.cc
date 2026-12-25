@@ -3,11 +3,24 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"cciicc/storage"
 	"cciicc/types"
 )
+
+var persistenceEnabled atomic.Bool
+
+func SetPersistenceEnabled(enabled bool) {
+	persistenceEnabled.Store(enabled)
+}
+
+func SaveDatasIfEnabled() {
+	if persistenceEnabled.Load() {
+		SaveDatas()
+	}
+}
 
 func SaveDatas() {
 	fmt.Println("데이터 저장 시작")

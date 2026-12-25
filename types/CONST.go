@@ -1,10 +1,15 @@
 package types
 
 const (
-	SESSION_EXPIRE_DURATION_HOURS = 6
-	AUTOREMOVE_UNUSED_SPACE_HOURS = 1
-	WHEN_SPACENAME_EMPTY          = "새 스페이스"
-	WHEN_USERNAME_EMPTY           = "참여자 "
+	SESSION_EXPIRE_DURATION_HOURS    = 6
+	SESSION_SLIDE_INTERVAL_MINUTES   = 5
+	SESSION_COOKIE_REFRESH_MINUTES   = 30
+	AUTOREMOVE_UNUSED_SPACE_HOURS    = 1
+	LOG_RETENTION_DAYS               = 90
+	ORPHAN_TMP_FILE_MAX_AGE_MINUTES  = 60
+	ORPHAN_FILE_GRACE_PERIOD_SECONDS = 60
+	WHEN_SPACENAME_EMPTY             = "새 스페이스"
+	WHEN_USERNAME_EMPTY              = "참여자 "
 
 	DEFAULT_MAX_UPLOAD_MB       = 300
 	DEFAULT_MAX_TOTAL_UPLOAD_MB = 2048
@@ -39,7 +44,7 @@ var (
 	// KR default values, updated by messages.json when present
 	SERVICE_NAME   string = "cciicc.cc"
 	SERVICE_DETAIL string = "주제나 아이디어를 쉽게 공유할 수 있어요. 교육현장이나 회의 등의 환경에서 도움이 될거예요. 간편하게 익명으로 채팅을 할 수도 있어요."
-	FOOTER_TERMS   string = "cciicc 이용시 약관과 쿠키 사용에 동의하는 것임"
+	FOOTER_TERMS   string = "이용약관 및 개인정보 처리방침"
 
 	MAIN_NEXT_UP string = "이어서 시작하기"
 	MAIN_HOST    string = "새로운 space 생성하기"

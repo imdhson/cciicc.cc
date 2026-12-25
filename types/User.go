@@ -12,6 +12,7 @@ type User struct {
 	User_isHost          bool      `json:"User_isHost"`
 	User_related_spaceid string    `json:"User_related_spaceid"`
 	User_created_at      time.Time `json:"User_created_at,omitempty"`
+	User_last_active     time.Time `json:"User_last_active,omitempty"`
 }
 type Users []User
 

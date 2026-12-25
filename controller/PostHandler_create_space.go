@@ -39,12 +39,14 @@ func PostHandler_create_space(w http.ResponseWriter, r *http.Request) {
 	sessionKey := service.Random_sessionkey_generator(spaceID)
 	SetSessionCookie(w, r, sessionKey)
 
+	now := time.Now()
 	user := types.User{
 		User_name:            formUserName,
 		User_sessionkey:      sessionKey,
 		User_isHost:          true,
 		User_related_spaceid: spaceID,
-		User_created_at:      time.Now(),
+		User_created_at:      now,
+		User_last_active:     now,
 	}
 	if service.UserRegist(user) {
 		service.GenerateQRPNG(spaceID)

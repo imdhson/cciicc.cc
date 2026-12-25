@@ -27,14 +27,6 @@
   scrollbar-color: light-dark(#a1a1aa, #3f3f46) transparent;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
-}
-
 *, *::before, *::after {
   box-sizing: border-box;
 }

@@ -5,12 +5,12 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#09090b">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">
   <meta name="csrf-token" content="{{.CsrfToken}}">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
-  <script src="/assets/theme.js"></script>
   <title>{{.Sp_name}} - {{.Service_name}}</title>
   <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/assets/content.css">
@@ -58,7 +58,6 @@
           <span>채팅</span>
           <span id="chat-unread-badge" class="unread-inline" hidden>0</span>
         </button>
-        <button type="button" class="btn" data-theme-toggle data-theme-compact>다크</button>
         <button type="button" id="fullscreen-btn" class="btn" title="전체화면 (F)">전체화면</button>
         <button type="button" id="close-space-open-btn" class="btn btn--danger">방 종료</button>
       </div>

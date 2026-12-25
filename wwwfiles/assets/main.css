@@ -26,14 +26,6 @@
   scrollbar-color: light-dark(#a1a1aa, #3f3f46) transparent;
 }
 
-:root:has(> head > meta[name="color-scheme"][content="dark"]) {
-  color-scheme: dark;
-}
-
-:root:has(> head > meta[name="color-scheme"][content="light"]) {
-  color-scheme: light;
-}
-
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -86,29 +78,6 @@ button, input, textarea {
 
 .bodysection--wide {
   max-width: 740px;
-}
-
-.top-utility {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-}
-
-.util-btn {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.util-btn:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-2);
 }
 
 header {

@@ -5,7 +5,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#26b198">
   <meta name="csrf-token" content="{{.CsrfToken}}">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <script src="/assets/theme.js"></script>
   <title>{{.Sp_name}} - {{.Service_name}}</title>
   <link rel="stylesheet" href="/assets/content.css">
@@ -25,7 +29,9 @@
 
   <header class="top-hud">
     <div class="hud-left">
-      <a href="/" class="brand-mark" title="홈으로">cciicc</a>
+      <a href="/" class="brand-mark" aria-label="cciicc 홈으로" title="홈으로">
+        <span class="brand-logo-hud" aria-hidden="true"></span>
+      </a>
       <h1 class="space-title" title="{{.Sp_name}}">{{.Sp_name}}</h1>
       <button type="button" id="copy-link-btn" class="code-pill" aria-label="접속 링크 복사" title="클릭해서 링크 복사">
         <span class="code-pill__host">{{.BaseHost}}/</span><span class="code-pill__id">{{.Sp_id}}</span>

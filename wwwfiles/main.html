@@ -5,6 +5,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#26b198">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{{.Service_name}}">
+  <meta property="og:description" content="{{.Service_detail}}">
+  <meta property="og:image" content="/assets/brand/og-image.png">
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <script src="/assets/theme.js"></script>
   <title>{{.Service_name}}</title>
   <link rel="stylesheet" href="/assets/main.css">
@@ -19,8 +27,11 @@
     </div>
 
     <header>
-      <a href="/">
-        <h1>{{.Service_name}}</h1>
+      <a href="/" class="brand-link" aria-label="{{.Service_name}} 홈">
+        <h1 class="brand-heading">
+          <span class="brand-logo" aria-hidden="true"></span>
+          <span class="visually-hidden">{{.Service_name}}</span>
+        </h1>
       </a>
       <p class="subtitle">{{.Service_detail}}</p>
     </header>

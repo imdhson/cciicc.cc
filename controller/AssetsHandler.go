@@ -78,6 +78,8 @@ func AssetsHanlder(w http.ResponseWriter, r *http.Request, reqPath string) {
 		w.Header().Set("Content-Type", "image/webp")
 	case ".svg":
 		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
+	case ".ico":
+		w.Header().Set("Content-Type", "image/x-icon")
 	case ".js", ".mjs":
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	case ".css", ".scss":

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="wwwfiles/assets/brand/logo-mint.png" alt="cciicc logo" height="64">
+</p>
+
 # 실시간 파일, 의견 공유 플랫폼 | cciicc
 
 ## 소개

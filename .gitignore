@@ -25,6 +25,7 @@ go.work
 *.log
 *.data
 *.png
+!wwwfiles/assets/brand/*.png
 *.pdf
 # Compiled binary
 cciicc

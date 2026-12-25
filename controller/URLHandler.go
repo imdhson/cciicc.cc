@@ -37,7 +37,7 @@ func URLHandler(w http.ResponseWriter, r *http.Request) {
 		ws_hub := types.GetInstance_ws_hub()
 		WebSocketHandler(ws_hub, w, r)
 	case "favicon.ico":
-		w.WriteHeader(http.StatusNoContent)
+		AssetsHanlder(w, r, "/assets/brand/favicon.ico")
 	case "robots.txt":
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = w.Write([]byte("User-agent: *\nDisallow: /space/\nDisallow: /ws\n"))

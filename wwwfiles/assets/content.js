@@ -1124,6 +1124,25 @@
     });
   }
 
+  // Show only the overflow actions relevant to the currently displayed content type
+  function updateContextActions() {
+    const wrap = qs('context-actions');
+    if (!wrap) return;
+    const s = state.currentFileStatus;
+    let ctx = '';
+    if (s === FILE_STATUS.PDF) ctx = 'pdf';
+    else if (s === FILE_STATUS.IMAGE) ctx = 'image';
+    else if (s === FILE_STATUS.AUDIO || s === FILE_STATUS.VIDEO) ctx = 'media';
+
+    let any = false;
+    wrap.querySelectorAll('[data-ctx]').forEach((el) => {
+      const show = ctx !== '' && el.dataset.ctx.split(' ').includes(ctx);
+      el.hidden = !show;
+      if (show) any = true;
+    });
+    wrap.hidden = !any;
+  }
+
   function hidePopoverEl(el) {
     if (!el) return;
     if (typeof el.hidePopover === 'function') {
@@ -1171,12 +1190,15 @@
 
     document.querySelectorAll('[data-proxy-click]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const popover = btn.closest('[popover]');
-        hidePopoverEl(popover);
+        if (!btn.hasAttribute('data-keep-open')) {
+          hidePopoverEl(btn.closest('[popover]'));
+        }
         const target = qs(btn.dataset.proxyClick);
         target?.click();
       });
     });
+
+    qs('more-menu-btn')?.addEventListener('click', updateContextActions);
   }
 
   function setChatOpen(open) {

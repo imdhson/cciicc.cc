@@ -147,11 +147,11 @@
               <span id="page-num" class="control-readout" aria-live="polite" aria-atomic="true">1 / 1</span>
               <button type="button" id="next-page" class="btn btn--sm">다음</button>
               <span class="control-sep" aria-hidden="true"></span>
-              <button type="button" id="pdf-zoom-out" class="btn btn--sm">축소</button>
-              <button type="button" id="pdf-zoom-reset" class="btn btn--sm control-readout">100%</button>
-              <button type="button" id="pdf-zoom-in" class="btn btn--sm">확대</button>
+              <button type="button" id="pdf-zoom-out" class="btn btn--sm bar-extra">축소</button>
+              <button type="button" id="pdf-zoom-reset" class="btn btn--sm control-readout bar-extra">100%</button>
+              <button type="button" id="pdf-zoom-in" class="btn btn--sm bar-extra">확대</button>
               <span class="control-sep" aria-hidden="true"></span>
-              <a href="/space/file?download=1" class="btn btn--sm">원본 받기</a>
+              <a href="/space/file?download=1" class="btn btn--sm bar-extra">원본 받기</a>
             </div>
 
             <!-- Image Controls -->
@@ -160,7 +160,7 @@
               <button type="button" id="img-zoom-reset" class="btn btn--sm control-readout">100%</button>
               <button type="button" id="img-zoom-in" class="btn btn--sm">확대</button>
               <span class="control-sep" aria-hidden="true"></span>
-              <a href="/space/file?download=1" class="btn btn--sm">원본 받기</a>
+              <a href="/space/file?download=1" class="btn btn--sm bar-extra">원본 받기</a>
             </div>
 
             <!-- Audio / Video Controls -->
@@ -168,9 +168,9 @@
               <button type="button" id="play-pause-btn" class="btn btn--sm btn--primary">재생</button>
               <input type="range" id="progress-bar" class="progress-bar" value="0" min="0" max="100" step="0.1" aria-label="재생 위치">
               <span id="time-display" class="control-readout">0:00 / 0:00</span>
-              <button type="button" id="mute-btn" class="btn btn--sm">음소거</button>
+              <button type="button" id="mute-btn" class="btn btn--sm bar-extra">음소거</button>
               <input type="range" id="volume-bar" class="volume-bar" value="1" min="0" max="1" step="0.05" aria-label="볼륨">
-              <a href="/space/file?download=1" class="btn btn--sm">원본 받기</a>
+              <a href="/space/file?download=1" class="btn btn--sm bar-extra">원본 받기</a>
             </div>
 
             <!-- Text Controls -->
@@ -375,6 +375,14 @@
       {{if .Has_pin}}
       <span class="pin-chip">PIN 보호</span>
       {{end}}
+    </div>
+    <div id="context-actions" class="action-popover__context" hidden>
+      <button type="button" class="action-popover__item" data-proxy-click="pdf-zoom-in" data-keep-open data-ctx="pdf">PDF 확대</button>
+      <button type="button" class="action-popover__item" data-proxy-click="pdf-zoom-out" data-keep-open data-ctx="pdf">PDF 축소</button>
+      <button type="button" class="action-popover__item" data-proxy-click="pdf-zoom-reset" data-ctx="pdf">배율 100%로</button>
+      <button type="button" class="action-popover__item" data-proxy-click="mute-btn" data-keep-open data-ctx="media">음소거 전환</button>
+      <a href="/space/file?download=1" class="action-popover__item" data-ctx="pdf image media">원본 받기</a>
+      <hr class="action-popover__sep">
     </div>
     <button type="button" class="action-popover__item" data-proxy-click="copy-link-btn">초대 링크 복사</button>
     <button type="button" class="action-popover__item" data-proxy-click="qr-open-btn">QR 코드</button>

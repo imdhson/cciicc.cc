@@ -70,7 +70,7 @@ button, input, textarea {
 }
 
 .mobile-only {
-  display: none;
+  display: none !important;
 }
 
 /* =========================================
@@ -1311,6 +1311,12 @@ textarea:focus-visible {
   color: var(--danger);
 }
 
+.action-popover__context {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .action-popover__sep {
   width: 100%;
   border: 0;
@@ -1357,7 +1363,7 @@ textarea:focus-visible {
 
   .emoji-popover {
     position: fixed;
-    inset: auto 10px calc(58px + env(safe-area-inset-bottom, 0px)) auto;
+    inset: auto 10px calc(102px + env(safe-area-inset-bottom, 0px)) auto;
     margin: 0;
     z-index: 65;
   }
@@ -1372,7 +1378,7 @@ textarea:focus-visible {
   }
 
   .mobile-only {
-    display: inline-flex;
+    display: inline-flex !important;
   }
 
   .topbar {
@@ -1439,32 +1445,75 @@ textarea:focus-visible {
     padding: 24px 20px;
   }
 
+  /* Two fixed rows: [core controls] / [sync + reactions] */
   .control-bar {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
     flex-wrap: nowrap;
-    min-height: 52px;
     padding: 8px 10px max(8px, env(safe-area-inset-bottom, 0px));
-    gap: 8px;
+    gap: 6px;
+  }
+
+  .bar-extra,
+  .control-sep {
+    display: none !important;
   }
 
   .control-bar__main {
-    flex: 1;
-    min-width: 0;
+    width: 100%;
+    min-height: 36px;
+    justify-content: center;
     flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .control-bar__main::-webkit-scrollbar {
-    display: none;
   }
 
   .control-bar__main > .control-group {
+    width: 100%;
+    justify-content: center;
     flex-wrap: nowrap;
+    gap: 8px;
   }
 
   .control-bar__side {
-    flex-shrink: 0;
+    width: 100%;
+    min-height: 36px;
+    justify-content: space-between;
     flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .control-bar__side #guest-sync-bar {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+
+  .control-bar__side #emoji-toggle-btn {
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+
+  #pdf-controls .btn {
+    flex: 1;
+    max-width: 120px;
+  }
+
+  #pdf-controls .control-readout {
+    flex: 0 0 auto;
+    min-width: 64px;
+    text-align: center;
+  }
+
+  #media-controls .progress-bar {
+    flex: 1;
+    width: auto;
+    min-width: 60px;
+  }
+
+  #download-controls #download-bar-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .control-bar .btn--sm {
@@ -1475,10 +1524,6 @@ textarea:focus-visible {
 
   .volume-bar {
     display: none;
-  }
-
-  .progress-bar {
-    width: clamp(80px, 34vw, 180px);
   }
 
   .chat-drawer {
@@ -1534,8 +1579,16 @@ textarea:focus-visible {
     max-height: calc(var(--vvh, 100dvh) - 24px);
   }
 
+  .floating-chat-layer {
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .floating-emoji {
+    bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  }
+
   .toast {
-    bottom: calc(64px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(108px + env(safe-area-inset-bottom, 0px));
   }
 
   body.chat-open .floating-chat-layer {

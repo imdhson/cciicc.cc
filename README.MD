@@ -20,7 +20,7 @@ cciicc는 로그인 없이 3초 만에 공간을 만들고, 짧은 코드(`cciic
 ## 설치 및 실행
 
 ### 1. 요구 사항
-- Go 1.21 이상 (권장 1.23+)
+- Go 언어 1.25 이상 (`net/http.CrossOriginProtection` 표준 CSRF 방어 사용)
 
 ### 2. 환경 변수 설정
 
@@ -31,8 +31,7 @@ cciicc는 로그인 없이 3초 만에 공간을 만들고, 짧은 코드(`cciic
 | `SSL_PORT` | HTTPS 리슨 포트 (`ENABLE_TLS=true`일 때) | `443` |
 | `ENABLE_TLS` | Go 서버에서 직접 TLS 종료 여부 (Caddy/Nginx 리버스 프록시 사용 시 `false`) | `false` |
 | `TLS_CERT` / `TLS_KEY` | 직접 TLS 종료 시 인증서/키 경로 | `certkey` / `key` |
-| `CSRF_AUTH_KEY` | 32바이트 CSRF 서명 키 (미설정 시 `.csrf_key` 자동 생성·유지) | 자동 생성 |
-| `CSRF_TRUSTED_ORIGIN` | 추가 허용 Origin 호스트 (쉼표 구분, `BASE_URL` 호스트는 자동 포함) | - |
+| `CSRF_TRUSTED_ORIGIN` | 추가 허용 Origin (`scheme://host` 형식, 쉼표 구분) | - |
 | `MAX_UPLOAD_MB` | 단일 파일 최대 업로드 크기 (MB, 1~1024) | `300` |
 | `MAX_TOTAL_UPLOAD_MB` | 서버 전체 업로드 파일 누적 용량 상한 (MB, 100~20480) | `2048` |
 
@@ -51,10 +50,8 @@ go run main.go
 ### 오픈소스 의존성
 - [go-qrcode](https://github.com/skip2/go-qrcode) (MIT)
 - [gorilla/websocket](https://github.com/gorilla/websocket) (BSD-2-Clause)
-- [gorilla/csrf](https://github.com/gorilla/csrf) (BSD-3-Clause)
-- [gorilla/securecookie](https://github.com/gorilla/securecookie) (BSD-3-Clause)
-- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0)
-- [Spoqa Han Sans Neo](https://github.com/spoqa/spoqa-han-sans) (SIL OFL 1.1)
+- [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, `wwwfiles/assets/lib/pdfjs-LICENSE.txt`)
+- [Spoqa Han Sans Neo](https://github.com/spoqa/spoqa-han-sans) (SIL OFL 1.1, `wwwfiles/assets/fonts/OFL.txt`)
 
 ## 연락처
 

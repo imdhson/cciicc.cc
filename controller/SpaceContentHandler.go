@@ -9,8 +9,6 @@ import (
 
 	"cciicc/service"
 	"cciicc/types"
-
-	"github.com/gorilla/csrf"
 )
 
 type DataSpaceContent struct {
@@ -32,7 +30,6 @@ type DataSpaceContent struct {
 	Content_send       string
 
 	Footer_terms string
-	CsrfToken    string
 	BaseUrl      string
 	BaseHost     string
 }
@@ -70,7 +67,6 @@ func buildSpaceContentData(space types.Space, user types.User, r *http.Request, 
 		Content_send:       types.CONTENT_SEND,
 
 		Footer_terms: types.FOOTER_TERMS,
-		CsrfToken:    csrf.Token(r),
 		BaseUrl:      baseURLStr,
 		BaseHost:     baseHost,
 	}

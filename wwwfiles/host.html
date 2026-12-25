@@ -33,7 +33,6 @@
       {{end}}
 
       <form class="card-form" action="/space/create" method="post">
-        {{.CsrfField}}
         <div class="field-group">
           <label for="large_input">{{.Host_spacename}}</label>
           <input type="text" id="large_input" name="spaceName" maxlength="60" placeholder="{{.Host_spacename_input}}" autocomplete="off">

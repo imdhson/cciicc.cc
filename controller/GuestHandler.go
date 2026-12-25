@@ -1,14 +1,11 @@
 package controller
 
 import (
-	"html/template"
 	"net/http"
 	"strings"
 
 	"cciicc/service"
 	"cciicc/types"
-
-	"github.com/gorilla/csrf"
 )
 
 func GuestHandler(w http.ResponseWriter, r *http.Request, space_id string) {
@@ -63,7 +60,6 @@ func GuestHandler(w http.ResponseWriter, r *http.Request, space_id string) {
 		Guest_username_input string
 		Guest_form_button    string
 		Footer_terms         string
-		CsrfField            template.HTML
 	}
 
 	data := Data{
@@ -81,7 +77,6 @@ func GuestHandler(w http.ResponseWriter, r *http.Request, space_id string) {
 		Guest_username_input: types.GUEST_USERNAME_INPUT,
 		Guest_form_button:    types.GUEST_FORM_BUTTON,
 		Footer_terms:         types.FOOTER_TERMS,
-		CsrfField:            csrf.TemplateField(r),
 	}
 	_ = tmpl.Execute(w, data)
 }

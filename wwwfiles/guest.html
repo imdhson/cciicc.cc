@@ -56,7 +56,6 @@
       {{end}}
 
       <form class="card-form" action="/space/join" method="post">
-        {{.CsrfField}}
         <div class="field-group">
           <label for="large_input">{{.Guest_spaceid}}</label>
           <input type="text" id="large_input" name="spaceId" maxlength="32" placeholder="{{.Guest_spaceid_input}}" value="{{.Sp_id}}" autocomplete="off" required>

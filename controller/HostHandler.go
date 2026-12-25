@@ -1,12 +1,9 @@
 package controller
 
 import (
-	"html/template"
 	"net/http"
 
 	"cciicc/types"
-
-	"github.com/gorilla/csrf"
 )
 
 type DataHost struct {
@@ -34,7 +31,6 @@ func HostHandler(w http.ResponseWriter, r *http.Request) {
 		Host_form_button     string
 		Error_message        string
 		Footer_terms         string
-		CsrfField            template.HTML
 	}
 	data := Data{
 		Service_name:         types.SERVICE_NAME,
@@ -46,7 +42,6 @@ func HostHandler(w http.ResponseWriter, r *http.Request) {
 		Host_form_button:     types.HOST_FORM_BUTTON,
 		Error_message:        errMsg,
 		Footer_terms:         types.FOOTER_TERMS,
-		CsrfField:            csrf.TemplateField(r),
 	}
 	_ = tmpl.Execute(w, data)
 }

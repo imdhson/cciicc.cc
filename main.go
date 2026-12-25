@@ -10,9 +10,6 @@ import (
 
 	"cciicc/controller"
 	"cciicc/service"
-
-	"github.com/gorilla/csrf"
-	"github.com/gorilla/securecookie"
 )
 
 func getEnv(key, fallback string) string {
@@ -22,35 +19,74 @@ func getEnv(key, fallback string) string {
 	return fallback
 }
 
-func collectTrustedOrigins(baseURL, extra string) []string {
+func collectTrustedOrigins(extra string) []string {
 	seen := make(map[string]bool)
 	var origins []string
-	add := func(host string) {
-		host = strings.TrimSpace(host)
-		if host == "" || seen[host] {
-			return
-		}
-		seen[host] = true
-		origins = append(origins, host)
-	}
-
-	if u, err := url.Parse(baseURL); err == nil && u.Host != "" {
-		add(u.Host)
-	}
 	for _, part := range strings.Split(extra, ",") {
 		part = strings.TrimSpace(part)
 		if part == "" {
 			continue
 		}
-		if strings.Contains(part, "://") {
-			if u, err := url.Parse(part); err == nil && u.Host != "" {
-				add(u.Host)
-				continue
-			}
+		// net/http.CrossOriginProtection.AddTrustedOrigin requires explicit scheme://host[:port]
+		u, err := url.Parse(part)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			log.Printf("무시된 CSRF_TRUSTED_ORIGIN 값 (scheme://host 형식 필요): %q\n", part)
+			continue
 		}
-		add(part)
+		normalized := u.Scheme + "://" + u.Host
+		if !seen[normalized] {
+			seen[normalized] = true
+			origins = append(origins, normalized)
+		}
 	}
 	return origins
+}
+
+func buildSecurityHandler(mux http.Handler, trustedExtra string) http.Handler {
+	cop := http.NewCrossOriginProtection()
+	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "Forbidden - cross-origin request rejected", http.StatusForbidden)
+	}))
+
+	trustedSet := make(map[string]bool)
+	for _, origin := range collectTrustedOrigins(trustedExtra) {
+		if err := cop.AddTrustedOrigin(origin); err != nil {
+			log.Printf("AddTrustedOrigin 실패 (%s): %v\n", origin, err)
+			continue
+		}
+		trustedSet[strings.ToLower(origin)] = true
+	}
+
+	csrfHandler := cop.Handler(mux)
+
+	const cspHeader = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		w.Header().Set("Content-Security-Policy", cspHeader)
+
+		reqSecure := controller.IsRequestSecure(r)
+		if reqSecure {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+
+			// Defense-in-depth for browsers without Sec-Fetch-Site: reject http:// Origin downgrades on HTTPS
+			if r.Method != http.MethodGet && r.Method != http.MethodHead && r.Method != http.MethodOptions {
+				if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+					if u, err := url.Parse(origin); err != nil || !strings.EqualFold(u.Scheme, "https") {
+						if !trustedSet[strings.ToLower(origin)] {
+							http.Error(w, "Forbidden - insecure origin", http.StatusForbidden)
+							return
+						}
+					}
+				}
+			}
+		}
+
+		csrfHandler.ServeHTTP(w, r)
+	})
 }
 
 func main() {
@@ -71,53 +107,7 @@ func main() {
 	tlsCert := getEnv("TLS_CERT", "certkey")
 	tlsKey := getEnv("TLS_KEY", "key")
 
-	var csrfAuthKey []byte
-	if key := os.Getenv("CSRF_AUTH_KEY"); len(key) == 32 {
-		csrfAuthKey = []byte(key)
-	} else {
-		if keyData, err := os.ReadFile(".csrf_key"); err == nil && len(keyData) == 32 {
-			csrfAuthKey = keyData
-		} else {
-			csrfAuthKey = securecookie.GenerateRandomKey(32)
-			_ = os.WriteFile(".csrf_key", csrfAuthKey, 0600)
-		}
-	}
-
-	isHTTPS := enableTLS == "true" || strings.HasPrefix(strings.ToLower(baseURL), "https://")
-
-	csrfOpts := []csrf.Option{
-		csrf.Secure(isHTTPS),
-		csrf.Path("/"),
-		csrf.SameSite(csrf.SameSiteLaxMode),
-	}
-
-	if trustedOrigins := collectTrustedOrigins(baseURL, os.Getenv("CSRF_TRUSTED_ORIGIN")); len(trustedOrigins) > 0 {
-		csrfOpts = append(csrfOpts, csrf.TrustedOrigins(trustedOrigins))
-	}
-
-	CSRF := csrf.Protect(csrfAuthKey, csrfOpts...)
-	csrfHandler := CSRF(mux)
-
-	const cspHeader = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data: blob:; connect-src 'self' ws: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-
-	// Security Headers & Plaintext-Dev Middleware
-	secureHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
-		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-		w.Header().Set("Content-Security-Policy", cspHeader)
-
-		reqSecure := controller.IsRequestSecure(r)
-		if reqSecure {
-			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
-		} else {
-			// Signal plaintext HTTP to gorilla/csrf for local non-TLS development
-			r = csrf.PlaintextHTTPRequest(r)
-		}
-
-		csrfHandler.ServeHTTP(w, r)
-	})
+	secureHandler := buildSecurityHandler(mux, os.Getenv("CSRF_TRUSTED_ORIGIN"))
 
 	if enableTLS == "true" {
 		go func() {

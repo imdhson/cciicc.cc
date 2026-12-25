@@ -17,7 +17,6 @@
     userName: '',
     isHost: false,
     maxUploadMB: 300,
-    csrfToken: '',
 
     socket: null,
     reconnectAttempts: 0,
@@ -85,8 +84,6 @@
     state.userName = body.dataset.userName || '';
     state.isHost = body.dataset.isHost === 'true';
     state.maxUploadMB = parseInt(body.dataset.maxUploadMb || '300', 10) || 300;
-    const csrfMeta = document.querySelector('meta[name="csrf-token"]');
-    state.csrfToken = csrfMeta ? csrfMeta.getAttribute('content') || '' : '';
 
     try {
       const savedFloat = localStorage.getItem('cciicc-floating-captions');
@@ -758,7 +755,6 @@
       formData.append('file_context', String(next));
       fetch('/space/filecontext', {
         method: 'POST',
-        headers: { 'X-CSRF-Token': state.csrfToken },
         body: formData,
       }).catch((err) => console.error('filecontext error:', err));
     } else {
@@ -886,7 +882,6 @@
     formData.append('isPaused', String(el.paused));
     fetch('/space/mediasync', {
       method: 'POST',
-      headers: { 'X-CSRF-Token': state.csrfToken },
       body: formData,
     }).catch((err) => console.error('Media sync error:', err));
   }
@@ -1226,7 +1221,6 @@
     try {
       const res = await fetch('/space/addcomment', {
         method: 'POST',
-        headers: { 'X-CSRF-Token': state.csrfToken },
         body: formData,
       });
       if (!res.ok) {
@@ -1253,7 +1247,6 @@
     formData.append('emoji', emojiChar);
     fetch('/space/addemoji', {
       method: 'POST',
-      headers: { 'X-CSRF-Token': state.csrfToken },
       body: formData,
     }).catch((err) => console.error('Emoji error:', err));
   }
@@ -1357,7 +1350,6 @@
     };
 
     xhr.open('POST', '/space/addfile', true);
-    xhr.setRequestHeader('X-CSRF-Token', state.csrfToken);
     xhr.send(formData);
   }
 
@@ -1413,7 +1405,6 @@
     try {
       const res = await fetch('/space/addtext', {
         method: 'POST',
-        headers: { 'X-CSRF-Token': state.csrfToken },
         body: formData,
       });
       const data = await res.json().catch(() => ({}));
@@ -1438,7 +1429,6 @@
     try {
       const res = await fetch(`/space/export?format=${encodeURIComponent(format)}`, {
         method: 'GET',
-        headers: { 'X-CSRF-Token': state.csrfToken },
       });
       if (!res.ok) throw new Error('Export failed');
       const blob = await res.blob();
@@ -1464,7 +1454,6 @@
     try {
       const res = await fetch('/space/close', {
         method: 'POST',
-        headers: { 'X-CSRF-Token': state.csrfToken },
       });
       if (res.ok) {
         state.spaceClosed = true;

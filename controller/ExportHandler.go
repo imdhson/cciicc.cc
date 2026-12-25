@@ -12,6 +12,16 @@ import (
 	"cciicc/types"
 )
 
+func formatExportTimestamp(ts string) string {
+	if ts == "" {
+		return ""
+	}
+	if parsed, err := time.Parse(time.RFC3339, ts); err == nil {
+		return parsed.Format("2006-01-02 15:04:05 UTC")
+	}
+	return ts
+}
+
 func ExportHandler(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -62,8 +72,8 @@ func ExportHandler(w http.ResponseWriter, r *http.Request) {
 					role = " `[HOST]`"
 				}
 				ts := ""
-				if c.Sp_c_timestamp != "" {
-					ts = fmt.Sprintf(" (%s)", c.Sp_c_timestamp)
+				if formatted := formatExportTimestamp(c.Sp_c_timestamp); formatted != "" {
+					ts = fmt.Sprintf(" (%s)", formatted)
 				}
 				b.WriteString(fmt.Sprintf("- **%s**%s%s: %s\n", c.Sp_c_guestname, role, ts, c.Sp_c_content))
 			}
@@ -94,8 +104,8 @@ func ExportHandler(w http.ResponseWriter, r *http.Request) {
 					role = " [HOST]"
 				}
 				ts := ""
-				if c.Sp_c_timestamp != "" {
-					ts = "[" + c.Sp_c_timestamp + "] "
+				if formatted := formatExportTimestamp(c.Sp_c_timestamp); formatted != "" {
+					ts = "[" + formatted + "] "
 				}
 				b.WriteString(fmt.Sprintf("%s%s%s: %s\n", ts, c.Sp_c_guestname, role, c.Sp_c_content))
 			}

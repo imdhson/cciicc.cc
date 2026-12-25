@@ -116,4 +116,29 @@ func TestDeleteSpaceHostFile(t *testing.T) {
 			t.Fatalf("unexpected atomic content: %q (%v)", string(got), err)
 		}
 	})
+
+	t.Run("HardenUploadedFile applies OS-specific hardening cleanly", func(t *testing.T) {
+		target := filepath.Join(tempDir, "payload.bin")
+		if err := os.WriteFile(target, []byte("payload"), 0644); err != nil {
+			t.Fatalf("failed to write payload: %v", err)
+		}
+		if err := HardenUploadedFile(target); err != nil {
+			t.Fatalf("HardenUploadedFile failed: %v", err)
+		}
+		if runtime.GOOS == "windows" {
+			if ads, err := os.ReadFile(target + ":Zone.Identifier"); err == nil {
+				if string(ads) != "[ZoneTransfer]\r\nZoneId=3\r\n" {
+					t.Errorf("unexpected Zone.Identifier content: %q", string(ads))
+				}
+			}
+		} else {
+			info, err := os.Stat(target)
+			if err != nil {
+				t.Fatalf("stat failed: %v", err)
+			}
+			if info.Mode().Perm()&0111 != 0 {
+				t.Errorf("expected non-executable permissions, got %o", info.Mode().Perm())
+			}
+		}
+	})
 }

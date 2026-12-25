@@ -8,14 +8,9 @@
     IMAGE: 3,
     VIDEO: 4,
     TEXT: 5,
+    DOWNLOAD: 6,
   };
 
-  const ALLOWED_EXTENSIONS = [
-    '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.webp',
-    '.mp3', '.wav', '.ogg', '.mp4', '.webm',
-  ];
-
-  // State
   const state = {
     baseUrl: '',
     spaceId: '',
@@ -32,6 +27,9 @@
     currentFileStatus: FILE_STATUS.NONE,
     currentFileVersion: 0,
     currentFileName: '',
+    currentFileExt: '',
+    currentFileSize: 0,
+    currentFileSha256: '',
 
     // PDF state
     pdfDoc: null,
@@ -55,7 +53,7 @@
     // Text state
     sharedTextTitle: '',
     sharedTextContent: '',
-    textFontSize: 1.06,
+    textFontSize: 1.0,
 
     // Guest sync
     followHost: true,
@@ -71,6 +69,7 @@
     selectedFile: null,
 
     toastTimer: null,
+    copyResetTimer: null,
   };
 
   const dom = {};
@@ -97,6 +96,7 @@
     dom.livePill = qs('live-status-pill');
     dom.onlineCount = qs('online-count');
     dom.onlineStatusText = qs('online-status-text');
+    dom.copyLinkLabel = qs('copy-link-label');
 
     dom.emptyState = qs('empty-state');
     dom.pdfViewer = qs('pdf-viewer');
@@ -115,6 +115,13 @@
     dom.textViewer = qs('text-viewer');
     dom.sharedTextTitle = qs('shared-text-title');
     dom.sharedTextBody = qs('shared-text-body');
+    dom.downloadViewer = qs('download-viewer');
+    dom.downloadFileExt = qs('download-file-ext');
+    dom.downloadFileName = qs('download-file-name');
+    dom.downloadFileSize = qs('download-file-size');
+    dom.downloadFileHashWrap = qs('download-file-hash-wrap');
+    dom.downloadFileHash = qs('download-file-hash');
+    dom.downloadFileLink = qs('download-file-link');
 
     dom.pdfControls = qs('pdf-controls');
     dom.prevPageBtn = qs('prev-page');
@@ -139,6 +146,10 @@
     dom.textControls = qs('text-controls');
     dom.textSizeDown = qs('text-size-down');
     dom.textSizeUp = qs('text-size-up');
+
+    dom.downloadControls = qs('download-controls');
+    dom.downloadBarName = qs('download-bar-name');
+    dom.downloadBarLink = qs('download-bar-link');
 
     dom.guestSyncBar = qs('guest-sync-bar');
     dom.syncToggleBtn = qs('sync-toggle-btn');
@@ -217,7 +228,7 @@
   }
 
   // =========================================
-  // Toast & Clipboard
+  // Helpers: Toast, Clipboard, Time, Bytes
   // =========================================
   function showToast(message) {
     if (!dom.toast) return;
@@ -244,16 +255,19 @@
         ta.remove();
       }
       showToast(successMsg || '클립보드에 복사되었습니다');
+      return true;
     } catch (err) {
       console.error('Clipboard error:', err);
       showToast('클립보드 복사에 실패했습니다');
+      return false;
     }
   }
 
   function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
     if (bytes < 1024) return `${bytes} B`;
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   }
 
   function formatTime(sec) {
@@ -270,6 +284,18 @@
     return `${mins}:${ss}`;
   }
 
+  function formatChatTimestamp(raw) {
+    if (!raw) return '';
+    // Convert RFC3339 UTC timestamp to user's browser local time (e.g. KST)
+    if (raw.includes('T') || raw.endsWith('Z')) {
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      }
+    }
+    return raw;
+  }
+
   // =========================================
   // WebSocket Connection & Auto-Reconnect
   // =========================================
@@ -278,7 +304,8 @@
     dom.livePill.dataset.status = status;
     if (status === 'online') {
       const n = typeof count === 'number' && count > 0 ? count : parseInt(dom.onlineCount?.textContent || '1', 10) || 1;
-      dom.onlineStatusText.innerHTML = '';
+      dom.onlineStatusText.textContent = '';
+      dom.onlineStatusText.appendChild(document.createTextNode('참여 '));
       const span = document.createElement('span');
       span.id = 'online-count';
       span.textContent = String(n);
@@ -286,7 +313,7 @@
       dom.onlineStatusText.appendChild(span);
       dom.onlineStatusText.appendChild(document.createTextNode('명'));
     } else if (status === 'reconnecting') {
-      dom.onlineStatusText.textContent = '재연결 중...';
+      dom.onlineStatusText.textContent = '재연결 중';
     } else {
       dom.onlineStatusText.textContent = '종료됨';
     }
@@ -333,9 +360,7 @@
       state.reconnectTimer = setTimeout(connectWebSocket, delay);
     };
 
-    socket.onerror = () => {
-      // onclose will trigger reconnect
-    };
+    socket.onerror = () => {};
   }
 
   function handleWsMessage(data) {
@@ -362,6 +387,9 @@
         const status = data.Sp_file_status || data.Sp_file_type || FILE_STATUS.NONE;
         const version = data.Sp_file_version || Date.now();
         const fileName = data.Sp_file_name || '';
+        const fileExt = data.Sp_file_ext || '';
+        const fileSize = data.Sp_file_size || 0;
+        const fileSha256 = data.Sp_file_sha256 || '';
         const page = data.Sp_file_context && data.Sp_file_context > 0 ? data.Sp_file_context : 1;
         state.hostPdfPage = page;
         state.hostMediaTime = 0;
@@ -369,6 +397,9 @@
         loadContentByStatus(status, {
           version,
           fileName,
+          fileExt,
+          fileSize,
+          fileSha256,
           page,
           mediaTime: 0,
           mediaPaused: true,
@@ -390,7 +421,6 @@
         }
 
         if (state.isHost) {
-          // Host already updated locally; sync if another host tab changed page
           if (state.pdfPage !== targetPage && state.pdfDoc) {
             state.pdfPage = targetPage;
             renderPdfPage(targetPage);
@@ -487,6 +517,9 @@
     loadContentByStatus(status, {
       version,
       fileName: data.Sp_file_name || '',
+      fileExt: data.Sp_file_ext || '',
+      fileSize: data.Sp_file_size || 0,
+      fileSha256: data.Sp_file_sha256 || '',
       page,
       mediaTime: state.hostMediaTime,
       mediaPaused: state.hostMediaPaused,
@@ -516,16 +549,18 @@
     dom.imageViewer.hidden = true;
     dom.avViewer.hidden = true;
     dom.textViewer.hidden = true;
+    if (dom.downloadViewer) dom.downloadViewer.hidden = true;
 
     dom.pdfControls.hidden = true;
     dom.imageControls.hidden = true;
     dom.mediaControls.hidden = true;
     dom.textControls.hidden = true;
+    if (dom.downloadControls) dom.downloadControls.hidden = true;
     if (dom.guestSyncBar) dom.guestSyncBar.hidden = true;
   }
 
   function loadContentByStatus(status, opts) {
-    const { version, fileName, page, mediaTime, mediaPaused } = opts;
+    const { version, fileName, fileExt, fileSize, fileSha256, page, mediaTime, mediaPaused } = opts;
 
     if (status === FILE_STATUS.NONE) {
       stopActiveMedia();
@@ -565,10 +600,50 @@
       loadAudioVideo(status, version, fileName, mediaTime, mediaPaused);
       return;
     }
+
+    if (status === FILE_STATUS.DOWNLOAD) {
+      renderDownloadCard(version, fileName, fileExt, fileSize, fileSha256);
+    }
+  }
+
+  function renderDownloadCard(version, fileName, fileExt, fileSize, fileSha256) {
+    stopActiveMedia();
+    hideAllViewers();
+
+    state.currentFileStatus = FILE_STATUS.DOWNLOAD;
+    state.currentFileVersion = version;
+    state.currentFileName = fileName || 'shared-file';
+    state.currentFileExt = fileExt || '';
+    state.currentFileSize = fileSize || 0;
+    state.currentFileSha256 = fileSha256 || '';
+
+    const extLabel = fileExt ? `FILE · ${fileExt.toUpperCase()}` : 'FILE';
+    if (dom.downloadFileExt) dom.downloadFileExt.textContent = extLabel;
+    if (dom.downloadFileName) dom.downloadFileName.textContent = state.currentFileName;
+    if (dom.downloadFileSize) dom.downloadFileSize.textContent = formatBytes(state.currentFileSize);
+
+    if (dom.downloadFileHashWrap && dom.downloadFileHash) {
+      if (state.currentFileSha256) {
+        dom.downloadFileHash.textContent = state.currentFileSha256.slice(0, 12);
+        dom.downloadFileHashWrap.hidden = false;
+      } else {
+        dom.downloadFileHashWrap.hidden = true;
+      }
+    }
+
+    const dlUrl = `/space/file?v=${encodeURIComponent(version)}&download=1`;
+    if (dom.downloadFileLink) dom.downloadFileLink.href = dlUrl;
+    if (dom.downloadBarLink) dom.downloadBarLink.href = dlUrl;
+    if (dom.downloadBarName) {
+      dom.downloadBarName.textContent = `${state.currentFileName} (${formatBytes(state.currentFileSize)})`;
+    }
+
+    if (dom.downloadViewer) dom.downloadViewer.hidden = false;
+    if (dom.downloadControls) dom.downloadControls.hidden = false;
   }
 
   // =========================================
-  // PDF Viewer (No Redundant Re-downloads!)
+  // PDF Viewer (No Redundant Re-downloads)
   // =========================================
   function loadPDF(version, targetPage) {
     hideAllViewers();
@@ -586,7 +661,7 @@
     }
 
     if (typeof pdfjsLib === 'undefined') {
-      showToast('PDF 뷰어를 불러오는 중입니다...');
+      showToast('PDF 뷰어를 불러오는 중입니다');
       return;
     }
 
@@ -631,7 +706,6 @@
       const cssScale = Math.max(0.5, fitScale * state.pdfZoom);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-      // Guard max canvas pixels (~16M)
       let renderScale = cssScale * dpr;
       const maxPixels = 16000000;
       if (baseViewport.width * renderScale * baseViewport.height * renderScale > maxPixels) {
@@ -688,7 +762,6 @@
         body: formData,
       }).catch((err) => console.error('filecontext error:', err));
     } else {
-      // Guest manually turned page -> switch to free browse mode automatically
       if (state.followHost && next !== state.hostPdfPage) {
         setFollowHost(false);
         showToast('자유 열람 모드로 전환되었습니다');
@@ -712,7 +785,7 @@
   // =========================================
   // Audio / Video Player & Live Media Sync
   // =========================================
-  function loadAudioVideo(status, version, fileName, initialTime, initialPaused) {
+  function loadAudioVideo(status, version, fileName) {
     stopActiveMedia();
     hideAllViewers();
 
@@ -783,7 +856,7 @@
     };
 
     mediaEl.onerror = () => {
-      showToast('미디어를 재생할 수 없습니다. 브라우저가 지원하지 않는 코덱일 수 있습니다.');
+      showToast('미디어를 재생할 수 없습니다. 브라우저 미지원 코덱일 수 있습니다.');
     };
   }
 
@@ -791,10 +864,9 @@
     const el = state.activeMediaEl;
     if (!el || !dom.playPauseBtn) return;
     const playing = !el.paused && !el.ended;
-    dom.playPauseBtn.textContent = playing ? '⏸' : '▶';
-    dom.playPauseBtn.setAttribute('aria-label', playing ? '일시정지' : '재생');
+    dom.playPauseBtn.textContent = playing ? '일시정지' : '재생';
     if (dom.muteBtn) {
-      dom.muteBtn.textContent = el.muted || el.volume === 0 ? '🔇' : '🔊';
+      dom.muteBtn.textContent = el.muted || el.volume === 0 ? '소리 켜기' : '음소거';
     }
     if (!state.isHost) {
       dom.progressBar.disabled = state.followHost;
@@ -846,10 +918,9 @@
   }
 
   // =========================================
-  // Safe Text / Notice / Link Renderer (Zero innerHTML!)
+  // Safe Text / Notice / Link Renderer (Zero innerHTML)
   // =========================================
   function appendInlineFormatted(parent, text) {
-    // Tokenize URLs (http/https), inline `code`, and **bold** safely
     const pattern = /(https?:\/\/[^\s<>"']+)|(`[^`]+`)|(\*\*[^*]+\*\*)/g;
     let lastIndex = 0;
     let match;
@@ -1001,8 +1072,8 @@
     if (state.isHost || !dom.syncToggleBtn) return;
 
     dom.syncToggleBtn.setAttribute('aria-pressed', String(state.followHost));
-    dom.syncToggleBtn.classList.toggle('dock-btn--active', state.followHost);
-    dom.syncToggleBtn.textContent = state.followHost ? '🔗 동기화 ON' : '🔓 자유 열람';
+    dom.syncToggleBtn.classList.toggle('btn--active', state.followHost);
+    dom.syncToggleBtn.textContent = state.followHost ? '동기화 켜짐' : '자유 열람';
 
     if (!dom.syncJumpBtn) return;
     if (!state.followHost && state.currentFileStatus === FILE_STATUS.PDF && state.pdfPage !== state.hostPdfPage) {
@@ -1017,7 +1088,7 @@
   }
 
   // =========================================
-  // Chat Drawer & Floating Captions (IME-Safe!)
+  // Chat Panel & Floating Captions (IME-Safe)
   // =========================================
   function setChatOpen(open) {
     state.chatOpen = Boolean(open);
@@ -1031,12 +1102,15 @@
         dom.commentInput.focus({ preventScroll: true });
       }
     }
+    if (state.currentFileStatus === FILE_STATUS.PDF && state.pdfDoc) {
+      setTimeout(() => renderPdfPage(state.pdfPage), 60);
+    }
   }
 
   function updateFloatingToggleUI() {
     if (!dom.floatingToggleBtn) return;
     dom.floatingToggleBtn.setAttribute('aria-pressed', String(state.floatingCaptions));
-    dom.floatingToggleBtn.textContent = state.floatingCaptions ? '자막 ON' : '자막 OFF';
+    dom.floatingToggleBtn.textContent = state.floatingCaptions ? '자막 켜짐' : '자막 꺼짐';
   }
 
   function hydrateChatHistory(chats) {
@@ -1086,10 +1160,11 @@
       meta.appendChild(badge);
     }
 
-    if (chat.Sp_c_timestamp) {
+    const formattedTime = formatChatTimestamp(chat.Sp_c_timestamp);
+    if (formattedTime) {
       const timeSpan = document.createElement('span');
       timeSpan.className = 'chat-item__time';
-      timeSpan.textContent = chat.Sp_c_timestamp;
+      timeSpan.textContent = formattedTime;
       meta.appendChild(timeSpan);
     }
 
@@ -1195,13 +1270,12 @@
   }
 
   // =========================================
-  // Host File Upload (Drag & Drop + XHR Progress)
+  // Host File Upload (All Extensions + Drag & Drop + XHR Progress)
   // =========================================
   function selectUploadFile(file) {
     if (!file) return;
-    const lower = file.name.toLowerCase();
-    if (!ALLOWED_EXTENSIONS.some((ext) => lower.endsWith(ext))) {
-      showToast('지원하지 않는 파일 형식입니다 (PDF, 이미지, 오디오, 동영상만 가능)');
+    if (file.size === 0) {
+      showToast('비어 있는 파일은 업로드할 수 없습니다');
       return;
     }
     const maxBytes = state.maxUploadMB * 1024 * 1024;
@@ -1410,8 +1484,15 @@
   function bindEvents() {
     const joinUrl = `${state.baseUrl}/${state.spaceId}`;
 
-    qs('copy-link-btn')?.addEventListener('click', () => {
-      copyText(joinUrl, '초대 링크가 복사되었습니다');
+    qs('copy-link-btn')?.addEventListener('click', async () => {
+      const ok = await copyText(joinUrl, '초대 링크가 복사되었습니다');
+      if (ok && dom.copyLinkLabel) {
+        dom.copyLinkLabel.textContent = '복사됨';
+        clearTimeout(state.copyResetTimer);
+        state.copyResetTimer = setTimeout(() => {
+          dom.copyLinkLabel.textContent = '복사';
+        }, 1500);
+      }
     });
 
     qs('qr-copy-link-btn')?.addEventListener('click', () => {
@@ -1430,7 +1511,14 @@
       }
     });
 
-    // Chat Drawer
+    document.addEventListener('fullscreenchange', () => {
+      const btn = qs('fullscreen-btn');
+      if (btn) {
+        btn.textContent = document.fullscreenElement ? '창 모드' : '전체화면';
+      }
+    });
+
+    // Chat Panel
     dom.chatToggleBtn?.addEventListener('click', () => setChatOpen(!state.chatOpen));
     dom.chatCloseBtn?.addEventListener('click', () => setChatOpen(false));
 
@@ -1444,7 +1532,7 @@
       showToast(state.floatingCaptions ? '플로팅 자막을 켰습니다' : '플로팅 자막을 껐습니다');
     });
 
-    // IME-safe Enter-to-submit for Korean/CJK users (Modern Web Guidance)
+    // IME-safe Enter-to-submit
     dom.commentInput?.addEventListener('keydown', (event) => {
       if (event.key === 'Enter') {
         event.preventDefault();
@@ -1571,6 +1659,7 @@
       qs('share-open-btn')?.addEventListener('click', () => openShareModal('file'));
       qs('empty-upload-btn')?.addEventListener('click', () => openShareModal('file'));
       qs('empty-text-btn')?.addEventListener('click', () => openShareModal('text'));
+      qs('download-replace-btn')?.addEventListener('click', () => openShareModal('file'));
       qs('edit-text-btn')?.addEventListener('click', () => {
         if (dom.textTitleInput) dom.textTitleInput.value = state.sharedTextTitle;
         if (dom.textContentInput) dom.textContentInput.value = state.sharedTextContent;
@@ -1619,7 +1708,7 @@
         if (dom.closeSpaceDialog && !dom.closeSpaceDialog.open) dom.closeSpaceDialog.showModal();
       });
 
-      // Global window drag-and-drop for instant 1-step sharing
+      // Global window drag-and-drop
       let dragDepth = 0;
       window.addEventListener('dragenter', (e) => {
         if (e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files')) {
@@ -1652,7 +1741,7 @@
       });
     }
 
-    // Keyboard shortcuts (ignored when typing in inputs/textareas or modal open)
+    // Keyboard shortcuts
     document.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || document.querySelector('dialog[open]')) {
@@ -1673,7 +1762,6 @@
       }
     });
 
-    // Re-fit PDF smoothly on window resize
     let resizeTimer = null;
     window.addEventListener('resize', () => {
       if (state.currentFileStatus === FILE_STATUS.PDF && state.pdfDoc) {

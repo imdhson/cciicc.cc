@@ -132,4 +132,53 @@ func TestPostHandler_file_MagicValidationAndInlineServe(t *testing.T) {
 			t.Errorf("served bytes mismatch")
 		}
 	}
+
+	// 3. Arbitrary extension (.html / .zip / .pptx) must upload as SP_FILESTATUS_DOWNLOAD and serve strictly as attachment + octet-stream
+	{
+		rawPayload := []byte("<html><script>alert('xss')</script></html>")
+		body := new(bytes.Buffer)
+		w := multipart.NewWriter(body)
+		part, _ := w.CreateFormFile("file", "발표자료.html")
+		_, _ = part.Write(rawPayload)
+		_ = w.Close()
+
+		req := httptest.NewRequest(http.MethodPost, "/space/addfile", body)
+		req.Header.Set("Content-Type", w.FormDataContentType())
+		req.AddCookie(&http.Cookie{Name: "ub_session", Value: sessionKey})
+		rr := httptest.NewRecorder()
+
+		controller.PostHandler_file(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("expected 200 for arbitrary extension upload, got %d (%s)", rr.Code, rr.Body.String())
+		}
+
+		snap, ok := service.GetSpaceSnapshot(spaceID)
+		if !ok || snap.Sp_file_status != types.SP_FILESTATUS_DOWNLOAD || snap.Sp_file_size != int64(len(rawPayload)) {
+			t.Fatalf("unexpected download space state: %+v", snap)
+		}
+
+		getReq := httptest.NewRequest(http.MethodGet, "/space/file", nil)
+		getReq.AddCookie(&http.Cookie{Name: "ub_session", Value: sessionKey})
+		getRR := httptest.NewRecorder()
+		controller.SpaceFileHandler(getRR, getReq)
+
+		if getRR.Code != http.StatusOK {
+			t.Fatalf("SpaceFileHandler expected 200 for download file, got %d", getRR.Code)
+		}
+		if ct := getRR.Header().Get("Content-Type"); ct != "application/octet-stream" {
+			t.Errorf("SECURITY FAILURE: expected application/octet-stream for generic .html file, got %q", ct)
+		}
+		if cd := getRR.Header().Get("Content-Disposition"); !strings.HasPrefix(cd, "attachment;") {
+			t.Errorf("SECURITY FAILURE: expected attachment Content-Disposition, got %q", cd)
+		}
+		if csp := getRR.Header().Get("Content-Security-Policy"); csp != "default-src 'none'; sandbox" {
+			t.Errorf("SECURITY FAILURE: expected sandbox CSP on download file, got %q", csp)
+		}
+		if snap.Sp_file_sha256 == "" || len(snap.Sp_file_sha256) != 64 {
+			t.Errorf("expected 64-char sha256 digest, got %q", snap.Sp_file_sha256)
+		}
+		if !bytes.Equal(getRR.Body.Bytes(), rawPayload) {
+			t.Errorf("served download bytes mismatch")
+		}
+	}
 }

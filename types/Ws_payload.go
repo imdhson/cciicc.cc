@@ -31,6 +31,8 @@ type Sp_ws_type_file_new struct {
 	Sp_file_status  Sp_file_status `json:"Sp_file_status"`
 	Sp_file_ext     string         `json:"Sp_file_ext"`
 	Sp_file_name    string         `json:"Sp_file_name"`
+	Sp_file_size    int64          `json:"Sp_file_size,omitempty"`
+	Sp_file_sha256  string         `json:"Sp_file_sha256,omitempty"`
 	Sp_file_context int            `json:"Sp_file_context"`
 	Sp_file_version int64          `json:"Sp_file_version"`
 }
@@ -107,13 +109,15 @@ func New_Sp_ws_type_file_new(sp_file_type Sp_file_status) Sp_ws_type_file_new {
 	}
 }
 
-func New_Sp_ws_type_file_new_detail(sp_file_type Sp_file_status, ext, name string, version int64) Sp_ws_type_file_new {
+func New_Sp_ws_type_file_new_detail(sp_file_type Sp_file_status, ext, name string, size int64, sha256Hex string, version int64) Sp_ws_type_file_new {
 	return Sp_ws_type_file_new{
 		Sp_ws_type:      "file_new",
 		Sp_file_type:    sp_file_type,
 		Sp_file_status:  sp_file_type,
 		Sp_file_ext:     ext,
 		Sp_file_name:    name,
+		Sp_file_size:    size,
+		Sp_file_sha256:  sha256Hex,
 		Sp_file_context: 1,
 		Sp_file_version: version,
 	}

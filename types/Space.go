@@ -22,6 +22,8 @@ type Space struct {
 	Sp_file_status  Sp_file_status `json:"Sp_file_status"`
 	Sp_file_ext     string         `json:"Sp_file_ext"`
 	Sp_file_name    string         `json:"Sp_file_name"`
+	Sp_file_size    int64          `json:"Sp_file_size,omitempty"`
+	Sp_file_sha256  string         `json:"Sp_file_sha256,omitempty"`
 	Sp_file_context int            `json:"Sp_file_context"` // 파일의 위치: 페이지 등
 	Sp_file_version int64          `json:"Sp_file_version,omitempty"`
 	Sp_text_title   string         `json:"Sp_text_title,omitempty"`
@@ -80,4 +82,5 @@ const (
 	SP_FILESTATUS_IMAGE
 	SP_FILESTATUS_VIDEO
 	SP_FILESTATUS_TEXT
+	SP_FILESTATUS_DOWNLOAD
 )

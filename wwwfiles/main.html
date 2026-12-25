@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#26b198">
+  <meta name="theme-color" content="#09090b">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{.Service_name}}">
   <meta property="og:description" content="{{.Service_detail}}">
@@ -15,15 +15,14 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <script src="/assets/theme.js"></script>
   <title>{{.Service_name}}</title>
+  <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
   <section class="bodysection">
     <div class="top-utility">
-      <button type="button" class="icon-btn" data-theme-toggle aria-label="테마 전환">
-        <span data-theme-icon aria-hidden="true">🌙</span>
-      </button>
+      <button type="button" class="util-btn" data-theme-toggle>다크 모드</button>
     </div>
 
     <header>
@@ -36,27 +35,28 @@
       <p class="subtitle">{{.Service_detail}}</p>
     </header>
 
-    <div class="feature-pills" aria-label="주요 특징">
-      <span class="feature-pill">로그인 없이 즉시 시작</span>
-      <span class="feature-pill">PDF · 이미지 · 영상 · 오디오 · 텍스트 동기화</span>
-      <span class="feature-pill">QR &amp; 짧은 코드 공유</span>
-      <span class="feature-pill">실시간 채팅 · 반응</span>
+    <div class="home-actions">
+      <a href="/host" class="btn btn--primary">{{.Main_host}}</a>
+
+      <div class="home-divider"><span>또는 코드로 바로 입장</span></div>
+
+      <form class="quick-join" action="/guest" method="get">
+        <label for="quick-space-id" class="visually-hidden">Space ID 입력</label>
+        <input type="text" id="quick-space-id" name="spaceId" maxlength="32" placeholder="Space ID 입력 (예: a123)" autocomplete="off" required>
+        <button type="submit" class="btn">입장하기</button>
+      </form>
     </div>
 
-    <nav id="mainButtons" aria-label="시작 메뉴">
-      {{if .Main_if_next_up}}
-      <a href="/space/{{.Resume_space_id}}" class="mainbutton mainbutton--resume">
-        {{.Main_next_up}} · {{.Resume_name}} ({{.Resume_space_id}})
-      </a>
-      {{end}}
-      <a href="/host" class="mainbutton">{{.Main_host}}</a>
-      <a href="/guest" class="mainbutton mainbutton--secondary">{{.Main_guest}}</a>
-    </nav>
+    {{if .Main_if_next_up}}
+    <div class="home-resume">
+      <span>최근 참여 공간</span>
+      <a href="/space/{{.Resume_space_id}}">{{.Resume_name}} ({{.Resume_space_id}}) · {{.Main_next_up}} →</a>
+    </div>
+    {{end}}
 
     <footer>
-      <a href="/assets/terms.html">
-        <p>{{.Footer_terms}}</p>
-      </a>
+      <a href="/assets/terms.html">{{.Footer_terms}}</a>
+      <span>1시간 미사용 시 자동 파기</span>
     </footer>
   </section>
 </body>

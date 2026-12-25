@@ -109,6 +109,15 @@ func StartService() {
 	_ = storage.MakeDir_space_qr()
 	_ = storage.MakeDir_host_file()
 
+	// Clean up any orphaned temporary upload files left over from interrupted uploads
+	if entries, err := os.ReadDir("wwwfiles/host_file"); err == nil {
+		for _, entry := range entries {
+			if !entry.IsDir() && len(entry.Name()) > 7 && entry.Name()[:7] == "upload-" {
+				_ = os.Remove("wwwfiles/host_file/" + entry.Name())
+			}
+		}
+	}
+
 	go UnusedSpaceRemoveService()
 	go RegularSave()
 }

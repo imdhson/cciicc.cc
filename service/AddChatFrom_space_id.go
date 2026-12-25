@@ -30,7 +30,7 @@ func AddChatFrom_space_id(space_id string, comment *types.Sp_chat) bool {
 	}
 
 	if comment.Sp_c_timestamp == "" {
-		comment.Sp_c_timestamp = time.Now().Format("15:04")
+		comment.Sp_c_timestamp = time.Now().UTC().Format(time.RFC3339)
 	}
 	comment.Sp_c_id = len(spaces[tmpi].Sp_chats) + 1
 	spaces[tmpi].Sp_chats = append(spaces[tmpi].Sp_chats, *comment)

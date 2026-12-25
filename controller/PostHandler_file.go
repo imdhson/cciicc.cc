@@ -2,9 +2,12 @@ package controller
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -58,26 +61,86 @@ func fileStatusFromExt(ext string) types.Sp_file_status {
 	case ".mp4", ".webm":
 		return types.SP_FILESTATUS_VIDEO
 	default:
-		return types.SP_FILESTATUS_NONE
+		return types.SP_FILESTATUS_DOWNLOAD
 	}
 }
 
+func sanitizeExtDisplay(ext string) string {
+	ext = strings.ToLower(strings.TrimSpace(ext))
+	if len(ext) > 16 {
+		ext = ext[:16]
+	}
+	var b strings.Builder
+	for _, r := range ext {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '.' || r == '_' || r == '-' {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// hostFileUsageExcluding returns current total bytes used in wwwfiles/host_file excluding safeSpaceID's existing files and temp files.
+func hostFileUsageExcluding(safeSpaceID string) int64 {
+	entries, err := os.ReadDir("wwwfiles/host_file")
+	if err != nil {
+		return 0
+	}
+	var total int64
+	prefix := safeSpaceID + "."
+	for _, entry := range entries {
+		if entry.IsDir() {
+			continue
+		}
+		name := entry.Name()
+		if strings.HasPrefix(name, prefix) || strings.HasPrefix(name, "upload-") {
+			continue
+		}
+		if info, err := entry.Info(); err == nil {
+			total += info.Size()
+		}
+	}
+	return total
+}
+
 var (
-	errInvalidExtension = errors.New("지원하지 않는 파일 형식입니다")
 	errInvalidSignature = errors.New("파일 내용이 확장자와 일치하지 않습니다")
 	errNoUploadFile     = errors.New("업로드할 파일이 없습니다")
+	errEmptyUploadFile  = errors.New("비어 있는 파일은 업로드할 수 없습니다")
 	errFileTooLarge     = errors.New("파일 크기가 허용된 최대 용량을 초과했습니다")
+	errDiskQuotaReached = errors.New("서버 전체 저장 공간 한도에 도달했습니다. 잠시 후 다시 시도해주세요")
 )
 
-func saveUploadedFileStreaming(r *http.Request, spaceID string, maxBytes int64) (ext string, origName string, err error) {
+type uploadedFileMeta struct {
+	Ext      string
+	OrigName string
+	Status   types.Sp_file_status
+	Size     int64
+	SHA256   string
+}
+
+func saveUploadedFileStreaming(r *http.Request, spaceID string, maxBytes int64, maxTotalBytes int64) (uploadedFileMeta, error) {
+	var meta uploadedFileMeta
 	mr, err := r.MultipartReader()
 	if err != nil {
-		return "", "", fmt.Errorf("multipart error: %w", err)
+		return meta, fmt.Errorf("multipart error: %w", err)
 	}
 
 	safeSpaceID := filepath.Base(spaceID)
 	if safeSpaceID == "" || safeSpaceID == "." || safeSpaceID == "/" {
-		return "", "", errors.New("invalid space id")
+		return meta, errors.New("invalid space id")
+	}
+
+	// Enforce remaining global disk quota before streaming to disk
+	otherUsage := hostFileUsageExcluding(safeSpaceID)
+	remainingQuota := maxTotalBytes - otherUsage
+	if remainingQuota <= 0 {
+		return meta, errDiskQuotaReached
+	}
+	effectiveMax := maxBytes
+	quotaBound := false
+	if remainingQuota < effectiveMax {
+		effectiveMax = remainingQuota
+		quotaBound = true
 	}
 
 	for {
@@ -88,9 +151,9 @@ func saveUploadedFileStreaming(r *http.Request, spaceID string, maxBytes int64) 
 		if perr != nil {
 			var maxErr *http.MaxBytesError
 			if errors.As(perr, &maxErr) {
-				return "", "", errFileTooLarge
+				return meta, errFileTooLarge
 			}
-			return "", "", perr
+			return meta, perr
 		}
 
 		if part.FormName() != "file" {
@@ -99,39 +162,41 @@ func saveUploadedFileStreaming(r *http.Request, spaceID string, maxBytes int64) 
 		}
 
 		rawName := filepath.Base(part.FileName())
-		ext = strings.ToLower(filepath.Ext(rawName))
-		if _, ok := allowedFileMIME[ext]; !ok {
-			_ = part.Close()
-			return "", "", errInvalidExtension
-		}
-		origName = TruncateRunes(sanitizeDownloadFilename(rawName, safeSpaceID+ext), 120)
+		ext := sanitizeExtDisplay(filepath.Ext(rawName))
+		_, isInlinePreview := allowedFileMIME[ext]
+		status := fileStatusFromExt(ext)
+		origName := TruncateRunes(sanitizeDownloadFilename(rawName, safeSpaceID+ext), 120)
 
-		// Read initial header bytes for magic-number signature verification
+		// Read initial header bytes; strictly verify magic bytes for inline preview formats
 		header := make([]byte, 512)
 		n, readErr := io.ReadFull(part, header)
 		if readErr != nil && readErr != io.EOF && readErr != io.ErrUnexpectedEOF {
 			_ = part.Close()
 			var maxErr *http.MaxBytesError
 			if errors.As(readErr, &maxErr) {
-				return "", "", errFileTooLarge
+				return meta, errFileTooLarge
 			}
-			return "", "", readErr
+			return meta, readErr
 		}
 		header = header[:n]
-		if !validateFileMagic(ext, header) {
+		if len(header) == 0 {
 			_ = part.Close()
-			return "", "", errInvalidSignature
+			return meta, errEmptyUploadFile
+		}
+		if isInlinePreview && !validateFileMagic(ext, header) {
+			_ = part.Close()
+			return meta, errInvalidSignature
 		}
 
 		if err := storage.MakeDir_host_file(); err != nil {
 			_ = part.Close()
-			return "", "", err
+			return meta, err
 		}
 
 		tmpFile, err := os.CreateTemp("wwwfiles/host_file", "upload-*.tmp")
 		if err != nil {
 			_ = part.Close()
-			return "", "", err
+			return meta, err
 		}
 		tmpPath := tmpFile.Name()
 		cleanupTmp := func() {
@@ -139,46 +204,72 @@ func saveUploadedFileStreaming(r *http.Request, spaceID string, maxBytes int64) 
 			_ = os.Remove(tmpPath)
 		}
 
-		if _, err := tmpFile.Write(header); err != nil {
+		// Explicitly harden uploaded file permissions before rename
+		_ = storage.HardenUploadedFile(tmpPath)
+
+		hasher := sha256.New()
+		mw := io.MultiWriter(tmpFile, hasher)
+
+		if _, err := mw.Write(header); err != nil {
 			cleanupTmp()
 			_ = part.Close()
-			return "", "", err
+			return meta, err
 		}
 
-		limited := io.LimitReader(part, maxBytes-int64(len(header))+1)
-		written, copyErr := io.Copy(tmpFile, limited)
+		limited := io.LimitReader(part, effectiveMax-int64(len(header))+1)
+		written, copyErr := io.Copy(mw, limited)
 		_ = part.Close()
 
 		if copyErr != nil {
 			cleanupTmp()
 			var maxErr *http.MaxBytesError
 			if errors.As(copyErr, &maxErr) {
-				return "", "", errFileTooLarge
+				return meta, errFileTooLarge
 			}
-			return "", "", copyErr
+			return meta, copyErr
 		}
-		if int64(len(header))+written > maxBytes {
+
+		totalSize := int64(len(header)) + written
+		if totalSize > effectiveMax {
 			cleanupTmp()
-			return "", "", errFileTooLarge
+			if quotaBound && totalSize <= maxBytes {
+				return meta, errDiskQuotaReached
+			}
+			return meta, errFileTooLarge
 		}
 		if err := tmpFile.Close(); err != nil {
 			_ = os.Remove(tmpPath)
-			return "", "", err
+			return meta, err
 		}
-
 		// Remove previous host file(s) for this space before moving the new file into place
 		_ = storage.Delete_space_host_file(safeSpaceID)
 
-		dstPath := filepath.Join("wwwfiles", "host_file", safeSpaceID+ext)
+		// Store inline preview files with their allowlisted extension, and all generic download files safely as .bin
+		diskExt := ".bin"
+		if isInlinePreview {
+			diskExt = ext
+		}
+		dstPath := filepath.Join("wwwfiles", "host_file", safeSpaceID+diskExt)
 		if err := os.Rename(tmpPath, dstPath); err != nil {
 			_ = os.Remove(tmpPath)
-			return "", "", err
+			return meta, err
 		}
+		_ = storage.HardenUploadedFile(dstPath)
 
-		return ext, origName, nil
+		digest := hex.EncodeToString(hasher.Sum(nil))
+		log.Printf("upload ok space=%s file=%q size=%d status=%d sha256=%s", safeSpaceID, origName, totalSize, status, digest[:12])
+
+		meta = uploadedFileMeta{
+			Ext:      ext,
+			OrigName: origName,
+			Status:   status,
+			Size:     totalSize,
+			SHA256:   digest,
+		}
+		return meta, nil
 	}
 
-	return "", "", errNoUploadFile
+	return meta, errNoUploadFile
 }
 
 func PostHandler_file(w http.ResponseWriter, r *http.Request) {
@@ -199,30 +290,33 @@ func PostHandler_file(w http.ResponseWriter, r *http.Request) {
 	}
 
 	maxBytes := MaxUploadBytes()
-	// Allow slight multipart header overhead above maxBytes
+	maxTotalBytes := MaxTotalUploadBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes+(2<<20))
 
-	ext, origName, err := saveUploadedFileStreaming(r, user.User_related_spaceid, maxBytes)
+	meta, err := saveUploadedFileStreaming(r, user.User_related_spaceid, maxBytes, maxTotalBytes)
 	if err != nil {
 		status := http.StatusInternalServerError
 		switch {
-		case errors.Is(err, errInvalidExtension), errors.Is(err, errInvalidSignature), errors.Is(err, errNoUploadFile):
+		case errors.Is(err, errInvalidSignature), errors.Is(err, errNoUploadFile), errors.Is(err, errEmptyUploadFile):
 			status = http.StatusBadRequest
 		case errors.Is(err, errFileTooLarge):
 			status = http.StatusRequestEntityTooLarge
+		case errors.Is(err, errDiskQuotaReached):
+			status = http.StatusInsufficientStorage
 		}
 		service.ErrHandler(err, "PostHandler_file upload")
 		WriteJSONError(w, status, err.Error())
 		return
 	}
 
-	fileStatus := fileStatusFromExt(ext)
 	version := time.Now().UnixNano()
 
 	err = service.UpdateSpace(user.User_related_spaceid, func(space *types.Space) error {
-		space.Sp_file_ext = ext
-		space.Sp_file_name = origName
-		space.Sp_file_status = fileStatus
+		space.Sp_file_ext = meta.Ext
+		space.Sp_file_name = meta.OrigName
+		space.Sp_file_size = meta.Size
+		space.Sp_file_sha256 = meta.SHA256
+		space.Sp_file_status = meta.Status
 		space.Sp_file_context = 1
 		space.Sp_file_version = version
 		space.Sp_media_time = 0
@@ -235,16 +329,18 @@ func PostHandler_file(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	wsPayload := types.New_Sp_ws_type_file_new_detail(fileStatus, ext, origName, version)
+	wsPayload := types.New_Sp_ws_type_file_new_detail(meta.Status, meta.Ext, meta.OrigName, meta.Size, meta.SHA256, version)
 	if err := types.GetInstance_ws_hub().BroadcastJSON(user.User_related_spaceid, wsPayload); err != nil {
 		service.ErrHandler(err, "PostHandler_file broadcast")
 	}
 
 	WriteJSON(w, http.StatusOK, map[string]interface{}{
 		"success":     true,
-		"fileStatus":  fileStatus,
-		"fileExt":     ext,
-		"fileName":    origName,
+		"fileStatus":  meta.Status,
+		"fileExt":     meta.Ext,
+		"fileName":    meta.OrigName,
+		"fileSize":    meta.Size,
+		"fileSha256":  meta.SHA256,
 		"fileVersion": version,
 	})
 }

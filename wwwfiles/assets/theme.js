@@ -26,16 +26,14 @@
   }
 
   function updateToggleButtons() {
-    const current = getCurrentRenderedScheme();
-    const isDark = current === 'dark';
+    const isDark = getCurrentRenderedScheme() === 'dark';
     document.querySelectorAll('[data-theme-toggle]').forEach((btn) => {
+      const compact = btn.hasAttribute('data-theme-compact');
       btn.setAttribute('aria-pressed', String(isDark));
       btn.setAttribute('aria-label', isDark ? '라이트 모드로 전환' : '다크 모드로 전환');
-      btn.setAttribute('title', isDark ? '라이트 모드로 전환' : '다크 모드로 전환');
-      const icon = btn.querySelector('[data-theme-icon]');
-      if (icon) {
-        icon.textContent = isDark ? '☀️' : '🌙';
-      }
+      btn.textContent = compact
+        ? (isDark ? '라이트' : '다크')
+        : (isDark ? '라이트 모드' : '다크 모드');
     });
   }
 
@@ -58,10 +56,8 @@
     updateToggleButtons();
   }
 
-  // Apply synchronously before first paint to prevent FOUC
   applyScheme(getStoredScheme());
 
-  // Cross-tab synchronization
   window.addEventListener('storage', (e) => {
     if (e.key === STORAGE_KEY) {
       applyScheme(getStoredScheme());

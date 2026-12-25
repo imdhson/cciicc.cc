@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#26b198">
+  <meta name="theme-color" content="#09090b">
   <meta property="og:type" content="website">
   <meta property="og:title" content="{{if .Space_found}}{{.Sp_name}} - {{end}}{{.Service_name}}">
   <meta property="og:image" content="/assets/brand/og-image.png">
@@ -14,15 +14,14 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <script src="/assets/theme.js"></script>
   <title>{{.Guest_detail}} - {{.Service_name}}</title>
+  <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
   <section class="bodysection">
     <div class="top-utility">
-      <button type="button" class="icon-btn" data-theme-toggle aria-label="테마 전환">
-        <span data-theme-icon aria-hidden="true">🌙</span>
-      </button>
+      <button type="button" class="util-btn" data-theme-toggle>다크 모드</button>
     </div>
 
     <header>
@@ -45,17 +44,18 @@
       <div class="room-preview">
         <div>
           <strong>{{.Sp_name}}</strong>
-          <span>코드: {{.Sp_id}}</span>
+          <span>CODE: {{.Sp_id}}</span>
         </div>
         {{if .Has_pin}}
-        <span class="pin-badge">🔒 PIN 필요</span>
+        <span class="pin-badge">PIN 필요</span>
         {{end}}
       </div>
       {{end}}
 
       {{if .Already_joined}}
-      <div style="margin-bottom: 16px;">
-        <a href="/space/{{.Sp_id}}" class="mainbutton mainbutton--resume">이미 참여 중인 공간 · 바로 들어가기</a>
+      <div class="home-resume" style="margin-top: 0; margin-bottom: 16px;">
+        <span>이미 참여 중인 공간입니다</span>
+        <a href="/space/{{.Sp_id}}">기존 세션으로 바로 들어가기 →</a>
       </div>
       {{end}}
 
@@ -76,18 +76,16 @@
           <input type="password" id="spacePin" name="spacePin" maxlength="20" placeholder="{{if .Has_pin}}호스트에게 받은 PIN을 입력하세요{{else}}PIN이 없는 공간은 비워두세요{{end}}" {{if .Has_pin}}required autofocus{{end}} autocomplete="off">
         </div>
 
-        <button type="submit">{{.Guest_form_button}}</button>
+        <button type="submit" class="btn btn--primary">{{.Guest_form_button}}</button>
       </form>
 
-      <div style="text-align: center;">
+      <div class="back-row">
         <a href="/" class="back-link">← 처음으로 돌아가기</a>
       </div>
     </main>
 
     <footer>
-      <a href="/assets/terms.html">
-        <p>{{.Footer_terms}}</p>
-      </a>
+      <a href="/assets/terms.html">{{.Footer_terms}}</a>
     </footer>
   </section>
 </body>

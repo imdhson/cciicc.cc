@@ -110,6 +110,15 @@ func MaxUploadBytes() int64 {
 	return MaxUploadMB() << 20
 }
 
+func MaxTotalUploadBytes() int64 {
+	if v := strings.TrimSpace(os.Getenv("MAX_TOTAL_UPLOAD_MB")); v != "" {
+		if n, err := strconv.ParseInt(v, 10, 64); err == nil && n >= 100 && n <= 20480 {
+			return n << 20
+		}
+	}
+	return int64(types.DEFAULT_MAX_TOTAL_UPLOAD_MB) << 20
+}
+
 func AllowedOrigin(r *http.Request) bool {
 	origin := strings.TrimSpace(r.Header.Get("Origin"))
 	if origin == "" {

@@ -5,30 +5,34 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#26b198">
+  <meta name="theme-color" content="#09090b">
   <link rel="icon" href="/favicon.ico" sizes="any">
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/brand/favicon-32.png">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/brand/apple-touch-icon.png">
   <script src="/assets/theme.js"></script>
   <title>{{.Error_title}} - {{.Service_name}}</title>
+  <link rel="stylesheet" href="/assets/fonts.css">
   <link rel="stylesheet" href="/assets/main.css">
 </head>
 
 <body>
-  <section class="bodysection" style="text-align: center;">
-    <header style="margin-bottom: 12px;">
+  <section class="bodysection">
+    <div class="top-utility">
+      <button type="button" class="util-btn" data-theme-toggle>다크 모드</button>
+    </div>
+
+    <header>
       <a href="/" class="brand-link" aria-label="{{.Service_name}} 홈">
         <span class="brand-logo brand-logo--sm" aria-hidden="true"></span>
       </a>
     </header>
-    <div style="font-size: 2.6rem; margin-bottom: 8px;" aria-hidden="true">😮</div>
-    <h1 style="margin: 0 0 8px; font-size: 1.6rem; color: var(--brand);">{{.Error_title}}</h1>
+
+    <h1 class="page-heading">{{.Error_title}}</h1>
     <p class="subtitle" style="margin-bottom: 24px;">{{.Error_content}}</p>
-    <a href="/" class="mainbutton">{{.Error_main}}</a>
+    <a href="/" class="btn btn--primary">{{.Error_main}}</a>
+
     <footer>
-      <a href="/assets/terms.html">
-        <p>{{.Footer_terms}}</p>
-      </a>
+      <a href="/assets/terms.html">{{.Footer_terms}}</a>
     </footer>
   </section>
 </body>

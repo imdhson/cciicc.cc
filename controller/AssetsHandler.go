@@ -80,6 +80,10 @@ func AssetsHanlder(w http.ResponseWriter, r *http.Request, reqPath string) {
 		w.Header().Set("Content-Type", "image/svg+xml; charset=utf-8")
 	case ".ico":
 		w.Header().Set("Content-Type", "image/x-icon")
+	case ".woff2":
+		w.Header().Set("Content-Type", "font/woff2")
+	case ".woff":
+		w.Header().Set("Content-Type", "font/woff")
 	case ".js", ".mjs":
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 	case ".css", ".scss":
@@ -104,6 +108,8 @@ func AssetsHanlder(w http.ResponseWriter, r *http.Request, reqPath string) {
 
 	if strings.HasPrefix(lowerRel, "assets/space_qr/") {
 		w.Header().Set("Cache-Control", "no-cache")
+	} else if strings.HasPrefix(lowerRel, "assets/fonts/") {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 	} else {
 		w.Header().Set("Cache-Control", "public, max-age=3600")
 	}

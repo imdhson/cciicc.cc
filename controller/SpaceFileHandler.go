@@ -63,20 +63,37 @@ func SpaceFileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ext := strings.ToLower(space.Sp_file_ext)
-	mimeType, validExt := allowedFileMIME[ext]
-	if !validExt {
-		http.Error(w, "Unsupported file type", http.StatusForbidden)
-		return
+	safeID := filepath.Base(user.User_related_spaceid)
+	var diskExt, mimeType, disposition string
+
+	if space.Sp_file_status == types.SP_FILESTATUS_DOWNLOAD {
+		// Generic file: always stored as .bin and strictly sandboxed/downloaded to prevent XSS or browser execution
+		diskExt = ".bin"
+		mimeType = "application/octet-stream"
+		disposition = "attachment"
+		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("X-Download-Options", "noopen")
+	} else {
+		ext := strings.ToLower(space.Sp_file_ext)
+		var validExt bool
+		mimeType, validExt = allowedFileMIME[ext]
+		if !validExt {
+			http.Error(w, "Unsupported file type", http.StatusForbidden)
+			return
+		}
+		diskExt = ext
+		disposition = "inline"
+		if r.URL.Query().Get("download") == "1" {
+			disposition = "attachment"
+		}
 	}
 
-	safeID := filepath.Base(user.User_related_spaceid)
 	hostDir, err := filepath.Abs(filepath.Join("wwwfiles", "host_file"))
 	if err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
 	}
-	spaceFilepath, err := filepath.Abs(filepath.Join(hostDir, safeID+ext))
+	spaceFilepath, err := filepath.Abs(filepath.Join(hostDir, safeID+diskExt))
 	if err != nil {
 		http.Error(w, "Internal server error", http.StatusInternalServerError)
 		return
@@ -103,15 +120,16 @@ func SpaceFileHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	displayName := sanitizeDownloadFilename(space.Sp_file_name, safeID+ext)
-	disposition := "inline"
-	if r.URL.Query().Get("download") == "1" {
-		disposition = "attachment"
+	fallbackExt := space.Sp_file_ext
+	if fallbackExt == "" {
+		fallbackExt = ".bin"
 	}
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"; filename*=UTF-8''%s`, disposition, safeID+ext, url.PathEscape(displayName)))
+	displayName := sanitizeDownloadFilename(space.Sp_file_name, safeID+fallbackExt)
+	asciiFallback := safeID + sanitizeExtDisplay(fallbackExt)
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`%s; filename="%s"; filename*=UTF-8''%s`, disposition, asciiFallback, url.PathEscape(displayName)))
 	w.Header().Set("Content-Type", mimeType)
 	w.Header().Set("Cache-Control", "private, no-store")
 
-	// Do NOT set Content-Length manually here so http.ServeContent handles 206 Partial Content byte ranges cleanly.
+	// Do NOT set Content-Length manually so http.ServeContent handles 206 Partial Content cleanly.
 	http.ServeContent(w, r, fileInfo.Name(), fileInfo.ModTime(), file)
 }

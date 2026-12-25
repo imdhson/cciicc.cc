@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff">
   <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#09090b">
@@ -33,29 +33,30 @@
         <a href="/" class="brand-mark" aria-label="cciicc 홈으로" title="홈으로">
           <span class="brand-logo-hud" aria-hidden="true"></span>
         </a>
-        <span class="topbar__sep" aria-hidden="true"></span>
+        <span class="topbar__sep desktop-only" aria-hidden="true"></span>
         <h1 class="space-title" title="{{.Sp_name}}">{{.Sp_name}}</h1>
-        <button type="button" id="copy-link-btn" class="code-pill" aria-label="접속 링크 복사" title="클릭해서 링크 복사">
+        <button type="button" id="copy-link-btn" class="code-pill desktop-only" aria-label="접속 링크 복사" title="클릭해서 링크 복사">
           <span class="code-pill__host">{{.BaseHost}}/</span><span class="code-pill__id">{{.Sp_id}}</span>
           <span class="code-pill__action" id="copy-link-label">복사</span>
         </button>
         {{if .Has_pin}}
-        <span class="pin-chip">PIN 보호</span>
+        <span class="pin-chip desktop-only">PIN 보호</span>
         {{end}}
       </div>
 
       <div class="topbar__right">
         <div id="live-status-pill" class="live-pill" data-status="online" title="누적 조회 {{.Sp_view}}회">
           <span class="live-dot" aria-hidden="true"></span>
-          <span id="online-status-text">참여 <span id="online-count">{{.Online_count}}</span>명</span>
+          <span id="online-status-text"><span class="live-pill__prefix">참여 </span><span id="online-count">{{.Online_count}}</span>명</span>
         </div>
 
-        <button type="button" id="qr-open-btn" class="btn">QR 코드</button>
+        <button type="button" id="qr-open-btn" class="btn desktop-only">QR 코드</button>
         <button type="button" id="chat-toggle-btn" class="btn" aria-expanded="false" aria-controls="chat-drawer">
           <span>채팅</span>
           <span id="chat-unread-badge" class="unread-inline" hidden>0</span>
         </button>
-        <button type="button" id="fullscreen-btn" class="btn" title="전체화면 (F)">전체화면</button>
+        <button type="button" id="fullscreen-btn" class="btn desktop-only" title="전체화면 (F)">전체화면</button>
+        <button type="button" id="more-menu-btn" class="btn mobile-only" popovertarget="more-menu-popover" aria-label="추가 메뉴 열기">더보기</button>
       </div>
     </header>
 
@@ -133,7 +134,7 @@
 
         <!-- Docked Bottom Control Bar -->
         <footer class="control-bar">
-          <div class="control-group">
+          <div class="control-group control-bar__main">
             <!-- PDF Controls -->
             <div id="pdf-controls" class="control-group" hidden>
               <button type="button" id="prev-page" class="btn btn--sm">이전</button>
@@ -179,15 +180,15 @@
             </div>
           </div>
 
-          <div class="control-group">
+          <div class="control-group control-bar__side">
             <!-- Guest Sync Toggle -->
             <div id="guest-sync-bar" class="control-group" hidden>
               <button type="button" id="sync-toggle-btn" class="btn btn--sm btn--active" aria-pressed="true">동기화 켜짐</button>
               <button type="button" id="sync-jump-btn" class="btn btn--sm btn--accent" hidden>호스트 화면으로</button>
-              <span class="control-sep" aria-hidden="true"></span>
+              <span class="control-sep desktop-only" aria-hidden="true"></span>
             </div>
 
-            <div id="emoji-container" class="emoji-strip" aria-label="빠른 이모지 반응">
+            <div id="emoji-container" class="emoji-strip desktop-only" aria-label="빠른 이모지 반응">
               <button type="button" class="emoji-btn" data-emoji="👍" aria-label="좋아요">👍</button>
               <button type="button" class="emoji-btn" data-emoji="👏" aria-label="박수">👏</button>
               <button type="button" class="emoji-btn" data-emoji="❓" aria-label="질문">❓</button>
@@ -195,6 +196,7 @@
               <button type="button" class="emoji-btn" data-emoji="😂" aria-label="웃음">😂</button>
               <button type="button" class="emoji-btn" data-emoji="🔥" aria-label="최고">🔥</button>
             </div>
+            <button type="button" id="emoji-toggle-btn" class="btn btn--sm mobile-only" popovertarget="emoji-popover" aria-label="빠른 이모지 반응 열기">반응</button>
           </div>
         </footer>
       </div>
@@ -249,6 +251,28 @@
       </div>
     </div>
   </dialog>
+
+  <!-- Mobile Popovers: Overflow Actions & Collapsible Emoji Reactions -->
+  <div id="more-menu-popover" popover="auto" class="action-popover">
+    <div class="action-popover__meta">
+      <span class="action-popover__code">CODE: {{.Sp_id}}</span>
+      {{if .Has_pin}}
+      <span class="pin-chip">PIN 보호</span>
+      {{end}}
+    </div>
+    <button type="button" class="action-popover__item" data-proxy-click="copy-link-btn">초대 링크 복사</button>
+    <button type="button" class="action-popover__item" data-proxy-click="qr-open-btn">QR 코드</button>
+    <button type="button" class="action-popover__item" id="mobile-fullscreen-btn" data-proxy-click="fullscreen-btn">전체화면</button>
+  </div>
+
+  <div id="emoji-popover" popover="auto" class="emoji-popover" aria-label="빠른 이모지 반응">
+    <button type="button" class="emoji-btn" data-emoji="👍" aria-label="좋아요">👍</button>
+    <button type="button" class="emoji-btn" data-emoji="👏" aria-label="박수">👏</button>
+    <button type="button" class="emoji-btn" data-emoji="❓" aria-label="질문">❓</button>
+    <button type="button" class="emoji-btn" data-emoji="❤️" aria-label="하트">❤️</button>
+    <button type="button" class="emoji-btn" data-emoji="😂" aria-label="웃음">😂</button>
+    <button type="button" class="emoji-btn" data-emoji="🔥" aria-label="최고">🔥</button>
+  </div>
 
   <!-- Non-blocking Floating Overlays -->
   <div id="floating-chat-layer" class="floating-chat-layer" aria-hidden="true"></div>

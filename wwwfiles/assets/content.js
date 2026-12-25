@@ -302,7 +302,10 @@
     if (status === 'online') {
       const n = typeof count === 'number' && count > 0 ? count : parseInt(dom.onlineCount?.textContent || '1', 10) || 1;
       dom.onlineStatusText.textContent = '';
-      dom.onlineStatusText.appendChild(document.createTextNode('참여 '));
+      const prefix = document.createElement('span');
+      prefix.className = 'live-pill__prefix';
+      prefix.textContent = '참여 ';
+      dom.onlineStatusText.appendChild(prefix);
       const span = document.createElement('span');
       span.id = 'online-count';
       span.textContent = String(n);
@@ -1085,6 +1088,97 @@
   // =========================================
   // Chat Panel & Floating Captions (IME-Safe)
   // =========================================
+  function isMobileViewport() {
+    return window.matchMedia('(max-width: 860px), (pointer: coarse)').matches;
+  }
+
+  function syncVisualViewport() {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const height = Math.round(vv.height);
+    const offsetTop = Math.round(vv.offsetTop);
+    document.documentElement.style.setProperty('--vvh', `${height}px`);
+    document.documentElement.style.setProperty('--vv-top', `${offsetTop}px`);
+
+    const keyboardOpen = window.innerHeight - vv.height > 120;
+    document.body.classList.toggle('keyboard-open', keyboardOpen);
+
+    if (state.chatOpen && dom.chatList && keyboardOpen) {
+      requestAnimationFrame(() => {
+        dom.chatList.scrollTop = dom.chatList.scrollHeight;
+      });
+    }
+  }
+
+  function setupMobileViewportSync() {
+    if (!window.visualViewport) return;
+    syncVisualViewport();
+    window.visualViewport.addEventListener('resize', syncVisualViewport);
+    window.visualViewport.addEventListener('scroll', syncVisualViewport);
+    dom.commentInput?.addEventListener('focus', () => {
+      setTimeout(syncVisualViewport, 120);
+      setTimeout(syncVisualViewport, 350);
+    });
+    dom.commentInput?.addEventListener('blur', () => {
+      setTimeout(syncVisualViewport, 120);
+    });
+  }
+
+  function hidePopoverEl(el) {
+    if (!el) return;
+    if (typeof el.hidePopover === 'function') {
+      try {
+        if (el.matches(':popover-open')) el.hidePopover();
+      } catch (_) {}
+    } else {
+      el.classList.remove('is-open');
+    }
+  }
+
+  function setupMobilePopovers() {
+    const hasNativePopover = Object.hasOwn(HTMLElement.prototype, 'popover');
+
+    if (!hasNativePopover) {
+      document.querySelectorAll('[popovertarget]').forEach((trigger) => {
+        const targetId = trigger.getAttribute('popovertarget');
+        const target = targetId ? qs(targetId) : null;
+        if (!target) return;
+        trigger.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const willOpen = !target.classList.contains('is-open');
+          document.querySelectorAll('[popover].is-open').forEach((p) => p.classList.remove('is-open'));
+          target.classList.toggle('is-open', willOpen);
+        });
+      });
+
+      document.addEventListener('click', (e) => {
+        document.querySelectorAll('[popover].is-open').forEach((p) => {
+          if (!p.contains(e.target)) p.classList.remove('is-open');
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          document.querySelectorAll('[popover].is-open').forEach((p) => p.classList.remove('is-open'));
+        }
+      });
+    }
+
+    const mobileFsBtn = qs('mobile-fullscreen-btn');
+    if (mobileFsBtn && !document.fullscreenEnabled) {
+      mobileFsBtn.hidden = true;
+    }
+
+    document.querySelectorAll('[data-proxy-click]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const popover = btn.closest('[popover]');
+        hidePopoverEl(popover);
+        const target = qs(btn.dataset.proxyClick);
+        target?.click();
+      });
+    });
+  }
+
   function setChatOpen(open) {
     state.chatOpen = Boolean(open);
     document.body.classList.toggle('chat-open', state.chatOpen);
@@ -1092,8 +1186,9 @@
     if (state.chatOpen) {
       state.unreadCount = 0;
       dom.chatUnreadBadge.hidden = true;
+      syncVisualViewport();
       dom.chatList.scrollTop = dom.chatList.scrollHeight;
-      if (dom.commentInput) {
+      if (dom.commentInput && !isMobileViewport()) {
         dom.commentInput.focus({ preventScroll: true });
       }
     }
@@ -1501,10 +1596,11 @@
     });
 
     document.addEventListener('fullscreenchange', () => {
+      const label = document.fullscreenElement ? '창 모드' : '전체화면';
       const btn = qs('fullscreen-btn');
-      if (btn) {
-        btn.textContent = document.fullscreenElement ? '창 모드' : '전체화면';
-      }
+      if (btn) btn.textContent = label;
+      const mobileBtn = qs('mobile-fullscreen-btn');
+      if (mobileBtn) mobileBtn.textContent = label;
     });
 
     // Chat Panel
@@ -1763,6 +1859,8 @@
   document.addEventListener('DOMContentLoaded', () => {
     initDom();
     setupDialogFallbacks();
+    setupMobileViewportSync();
+    setupMobilePopovers();
     bindEvents();
     connectWebSocket();
   });

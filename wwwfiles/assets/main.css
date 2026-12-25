@@ -32,11 +32,11 @@
 
 body {
   margin: 0;
-  padding: 24px 16px;
+  padding: max(24px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(24px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
   min-height: 100dvh;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
   background-color: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
@@ -70,6 +70,7 @@ button, input, textarea {
   position: relative;
   width: 100%;
   max-width: 480px;
+  margin: auto 0;
   background-color: var(--surface);
   border: 1.5px solid var(--border-strong);
   border-radius: var(--radius);
@@ -113,6 +114,8 @@ header {
   color: var(--muted);
   font-size: 14.5px;
   line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .page-heading {
@@ -120,6 +123,7 @@ header {
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .home-actions {
@@ -296,6 +300,8 @@ form.card-form {
 .field-hint {
   font-size: 12px;
   color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 .card-form input[type="text"],
@@ -357,6 +363,8 @@ article h3 {
 article p, article li {
   font-size: 13.5px;
   color: var(--muted);
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 footer {
@@ -370,6 +378,7 @@ footer {
   gap: 8px;
   font-size: 12.5px;
   color: var(--muted);
+  word-break: keep-all;
 }
 
 footer a:hover {
@@ -387,13 +396,28 @@ input:focus-visible {
 
 @media (max-width: 520px) {
   body {
-    padding: 12px;
-    align-items: flex-start;
+    padding: max(16px, env(safe-area-inset-top, 0px)) max(12px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
   }
   .bodysection {
     padding: 28px 20px 22px;
   }
   .quick-join {
     flex-direction: column;
+    gap: 10px;
+  }
+  .quick-join input {
+    flex: none;
+    width: 100%;
+    height: 48px;
+    font-size: 16px;
+  }
+  .quick-join .btn {
+    width: 100%;
+    height: 48px;
+  }
+  .card-form input[type="text"],
+  .card-form input[type="password"] {
+    height: 46px;
+    font-size: 16px;
   }
 }

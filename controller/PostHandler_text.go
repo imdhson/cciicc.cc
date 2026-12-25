@@ -41,7 +41,7 @@ func PostHandler_text(w http.ResponseWriter, r *http.Request) {
 		return nil
 	})
 	if err != nil {
-		WriteJSONError(w, http.StatusNotFound, "공간을 찾을 수 없습니다")
+		WriteJSONError(w, http.StatusNotFound, "space를 찾을 수 없습니다")
 		return
 	}
 

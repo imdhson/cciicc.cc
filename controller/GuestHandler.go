@@ -20,7 +20,7 @@ func GuestHandler(w http.ResponseWriter, r *http.Request, space_id string) {
 	errMsg := ""
 	switch r.URL.Query().Get("err") {
 	case "notfound":
-		errMsg = "존재하지 않거나 이미 종료된 Space ID입니다. 코드를 다시 확인해주세요."
+		errMsg = "존재하지 않거나 이미 종료된 space ID입니다. 코드를 다시 확인해주세요."
 	case "pin":
 		errMsg = "입장 비밀번호(PIN)가 올바르지 않습니다."
 	case "rate":
@@ -41,7 +41,7 @@ func GuestHandler(w http.ResponseWriter, r *http.Request, space_id string) {
 				alreadyJoined = true
 			}
 		} else if errMsg == "" {
-			errMsg = "해당 Space ID를 찾을 수 없거나 이미 종료되었습니다."
+			errMsg = "해당 space ID를 찾을 수 없거나 이미 종료되었습니다."
 		}
 	}
 

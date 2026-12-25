@@ -50,7 +50,7 @@
 
       {{if .Already_joined}}
       <div class="home-resume" style="margin-top: 0; margin-bottom: 16px;">
-        <span>이미 참여 중인 공간입니다</span>
+        <span>이미 참여 중인 space입니다</span>
         <a href="/space/{{.Sp_id}}">기존 세션으로 바로 들어가기 →</a>
       </div>
       {{end}}
@@ -68,7 +68,7 @@
 
         <div class="field-group">
           <label for="spacePin">입장 비밀번호 (PIN){{if .Has_pin}} *{{else}} · 설정된 경우 입력{{end}}</label>
-          <input type="password" id="spacePin" name="spacePin" maxlength="20" placeholder="{{if .Has_pin}}호스트에게 받은 PIN을 입력하세요{{else}}PIN이 없는 공간은 비워두세요{{end}}" {{if .Has_pin}}required autofocus{{end}} autocomplete="off">
+          <input type="password" id="spacePin" name="spacePin" maxlength="20" placeholder="{{if .Has_pin}}호스트에게 받은 PIN을 입력하세요{{else}}PIN이 없는 space는 비워두세요{{end}}" {{if .Has_pin}}required autofocus{{end}} autocomplete="off">
         </div>
 
         <button type="submit" class="btn btn--primary">{{.Guest_form_button}}</button>

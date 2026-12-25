@@ -1268,7 +1268,7 @@
     if (chat.Sp_c_is_host) {
       const badge = document.createElement('span');
       badge.className = 'host-badge';
-      badge.textContent = 'HOST';
+      badge.textContent = 'host';
       meta.appendChild(badge);
     }
 
@@ -1576,11 +1576,11 @@
         state.spaceClosed = true;
         window.location.href = '/';
       } else {
-        showToast('공간 종료에 실패했습니다');
+        showToast('space 종료에 실패했습니다');
       }
     } catch (err) {
       console.error('Close space error:', err);
-      showToast('네트워크 오류로 공간 종료에 실패했습니다');
+      showToast('네트워크 오류로 space 종료에 실패했습니다');
     }
   }
 

@@ -37,15 +37,15 @@
       <div class="home-divider"><span>또는 코드로 바로 입장</span></div>
 
       <form class="quick-join" action="/guest" method="get">
-        <label for="quick-space-id" class="visually-hidden">Space ID 입력</label>
-        <input type="text" id="quick-space-id" name="spaceId" maxlength="32" placeholder="Space ID 입력 (예: a123)" autocomplete="off" required>
+        <label for="quick-space-id" class="visually-hidden">space ID 입력</label>
+        <input type="text" id="quick-space-id" name="spaceId" maxlength="32" placeholder="space ID 입력 (예: a123)" autocomplete="off" required>
         <button type="submit" class="btn">입장하기</button>
       </form>
     </div>
 
     {{if .Main_if_next_up}}
     <div class="home-resume">
-      <span>최근 참여 공간</span>
+      <span>최근 참여 space</span>
       <a href="/space/{{.Resume_space_id}}">{{.Resume_name}} ({{.Resume_space_id}}) · {{.Main_next_up}} →</a>
     </div>
     {{end}}

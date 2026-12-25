@@ -18,7 +18,7 @@ func HostHandler(w http.ResponseWriter, r *http.Request) {
 	case "rate":
 		errMsg = "요청이 너무 많습니다. 잠시 후 다시 시도해주세요."
 	case "limit":
-		errMsg = "현재 생성 가능한 공간 수에 도달했습니다. 잠시 후 다시 시도해주세요."
+		errMsg = "현재 생성 가능한 space 수에 도달했습니다. 잠시 후 다시 시도해주세요."
 	}
 
 	type Data struct {

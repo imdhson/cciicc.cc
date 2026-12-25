@@ -38,7 +38,7 @@ func PostHandler_chat(w http.ResponseWriter, r *http.Request) {
 		Sp_c_timestamp: time.Now().UTC().Format(time.RFC3339),
 	}
 	if !service.AddChatFrom_space_id(user.User_related_spaceid, spChat) {
-		WriteJSONError(w, http.StatusNotFound, "공간을 찾을 수 없습니다")
+		WriteJSONError(w, http.StatusNotFound, "space를 찾을 수 없습니다")
 		return
 	}
 

@@ -183,7 +183,7 @@ func RunCleanupCycle(now time.Time, immediateOrphans bool) {
 	deletedSpaces := 0
 	for _, rm_space_id := range expiredIDs {
 		log.Println("사용되지 않는 space 삭제:", rm_space_id)
-		if DeleteSpace(rm_space_id, "유휴 시간이 지나 공간이 자동 종료되었습니다.") {
+		if DeleteSpace(rm_space_id, "유휴 시간이 지나 space가 자동 종료되었습니다.") {
 			deletedSpaces++
 		}
 	}

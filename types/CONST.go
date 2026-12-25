@@ -8,7 +8,7 @@ const (
 	LOG_RETENTION_DAYS               = 90
 	ORPHAN_TMP_FILE_MAX_AGE_MINUTES  = 60
 	ORPHAN_FILE_GRACE_PERIOD_SECONDS = 60
-	WHEN_SPACENAME_EMPTY             = "새 스페이스"
+	WHEN_SPACENAME_EMPTY             = "새 space"
 	WHEN_USERNAME_EMPTY              = "참여자 "
 
 	DEFAULT_MAX_UPLOAD_MB       = 300
@@ -50,16 +50,16 @@ var (
 	MAIN_HOST    string = "새로운 space 생성하기"
 	MAIN_GUEST   string = "코드 입력하여 입장하기"
 
-	HOST_DETAIL          string = "Host로 시작하기"
-	HOST_SPACENAME       string = "Space 이름"
-	HOST_SPACENAME_INPUT string = "Space 이름을 지정하세요. 예) 회의실"
+	HOST_DETAIL          string = "host로 시작하기"
+	HOST_SPACENAME       string = "space 이름"
+	HOST_SPACENAME_INPUT string = "space 이름을 지정하세요. 예) 회의실"
 	HOST_USERNAME        string = "당신의 닉네임"
 	HOST_USERNAME_INPUT  string = "당신의 닉네임을 입력하세요"
 	HOST_FORM_BUTTON     string = "space 생성하기"
 
-	GUEST_DETAIL         string = "Guest로 시작하기"
-	GUEST_SPACEID        string = "Space ID 입력"
-	GUEST_SPACEID_INPUT  string = "Host가 제공한 Space ID를 입력하세요. 예) "
+	GUEST_DETAIL         string = "guest로 시작하기"
+	GUEST_SPACEID        string = "space ID 입력"
+	GUEST_SPACEID_INPUT  string = "host가 제공한 space ID를 입력하세요. 예) "
 	GUEST_USERNAME       string = "당신의 닉네임"
 	GUEST_USERNAME_INPUT string = "당신의 닉네임을 입력하세요"
 	GUEST_FORM_BUTTON    string = "space 입장하기"

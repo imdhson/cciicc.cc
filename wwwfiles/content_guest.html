@@ -227,13 +227,13 @@
   <!-- Native Modal: QR Code -->
   <dialog id="qr-dialog" closedby="any" aria-labelledby="qr-dialog-title">
     <div class="dialog-head">
-      <h1 id="qr-dialog-title">공간 초대 QR 코드</h1>
+      <h1 id="qr-dialog-title">space 초대 QR 코드</h1>
       <form method="dialog">
         <button type="submit" class="btn btn--sm" autofocus>닫기</button>
       </form>
     </div>
     <div class="dialog-body qr-preview">
-      <img id="qr-dialog-img" src="{{.Sp_png_path}}" alt="공간 접속 QR 코드">
+      <img id="qr-dialog-img" src="{{.Sp_png_path}}" alt="space 접속 QR 코드">
       <div class="qr-url">{{.BaseUrl}}/{{.Sp_id}}</div>
       <button type="button" id="qr-copy-link-btn" class="btn btn--primary">초대 링크 복사</button>
     </div>
@@ -242,10 +242,10 @@
   <!-- Native Modal: Space Closed Notice -->
   <dialog id="space-closed-dialog" closedby="none" aria-labelledby="space-closed-title">
     <div class="dialog-head">
-      <h1 id="space-closed-title">공간이 종료되었습니다</h1>
+      <h1 id="space-closed-title">space가 종료되었습니다</h1>
     </div>
     <div class="dialog-body">
-      <p id="space-closed-reason" style="margin-top: 0; color: var(--muted); font-size: 14px;">호스트가 공간을 종료했습니다.</p>
+      <p id="space-closed-reason" style="margin-top: 0; color: var(--muted); font-size: 14px;">호스트가 space를 종료했습니다.</p>
       <div class="dialog-actions">
         <a href="/" class="btn btn--primary">홈으로 돌아가기</a>
       </div>

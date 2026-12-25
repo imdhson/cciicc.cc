@@ -325,7 +325,7 @@ func PostHandler_file(w http.ResponseWriter, r *http.Request) {
 	})
 	if err != nil {
 		service.ErrHandler(err, "PostHandler_file updateSpace")
-		WriteJSONError(w, http.StatusNotFound, "공간을 찾을 수 없습니다")
+		WriteJSONError(w, http.StatusNotFound, "space를 찾을 수 없습니다")
 		return
 	}
 

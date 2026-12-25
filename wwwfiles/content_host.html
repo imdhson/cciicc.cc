@@ -40,7 +40,7 @@
           <span class="code-pill__action" id="copy-link-label">복사</span>
         </button>
         {{if .Has_pin}}
-        <span class="pin-chip desktop-only" title="PIN 비밀번호로 보호되는 공간입니다">PIN 보호</span>
+        <span class="pin-chip desktop-only" title="PIN 비밀번호로 보호되는 space입니다">PIN 보호</span>
         {{end}}
       </div>
 
@@ -58,7 +58,7 @@
           <span id="chat-unread-badge" class="unread-inline" hidden>0</span>
         </button>
         <button type="button" id="fullscreen-btn" class="btn desktop-only" title="전체화면 (F)">전체화면</button>
-        <button type="button" id="close-space-open-btn" class="btn btn--danger desktop-only">방 종료</button>
+        <button type="button" id="close-space-open-btn" class="btn btn--danger desktop-only">space 종료</button>
         <button type="button" id="more-menu-btn" class="btn mobile-only" popovertarget="more-menu-popover" aria-label="추가 메뉴 열기">더보기</button>
       </div>
     </header>
@@ -232,16 +232,16 @@
   <!-- Native Modal: QR Code -->
   <dialog id="qr-dialog" closedby="any" aria-labelledby="qr-dialog-title">
     <div class="dialog-head">
-      <h1 id="qr-dialog-title">공간 초대 QR 코드</h1>
+      <h1 id="qr-dialog-title">space 초대 QR 코드</h1>
       <form method="dialog">
         <button type="submit" class="btn btn--sm" autofocus>닫기</button>
       </form>
     </div>
     <div class="dialog-body qr-preview">
-      <img id="qr-dialog-img" src="{{.Sp_png_path}}" alt="공간 접속 QR 코드">
+      <img id="qr-dialog-img" src="{{.Sp_png_path}}" alt="space 접속 QR 코드">
       <div class="qr-url">{{.BaseUrl}}/{{.Sp_id}}</div>
       {{if .Has_pin}}
-      <span style="font-size: 12.5px; color: var(--muted);">PIN 비밀번호로 보호되는 공간입니다.</span>
+      <span style="font-size: 12.5px; color: var(--muted);">PIN 비밀번호로 보호되는 space입니다.</span>
       {{end}}
       <button type="button" id="qr-copy-link-btn" class="btn btn--primary">초대 링크 복사</button>
     </div>
@@ -306,7 +306,7 @@
   <!-- Native Modal: Export -->
   <dialog id="export-dialog" closedby="any" aria-labelledby="export-dialog-title">
     <div class="dialog-head">
-      <h1 id="export-dialog-title">공간 기록 저장</h1>
+      <h1 id="export-dialog-title">space 기록 저장</h1>
       <form method="dialog">
         <button type="submit" class="btn btn--sm" autofocus>닫기</button>
       </form>
@@ -339,18 +339,18 @@
   <!-- Native Modal: Close Space Confirm -->
   <dialog id="close-space-dialog" closedby="closerequest" aria-labelledby="close-space-title">
     <div class="dialog-head">
-      <h1 id="close-space-title">공간을 종료할까요?</h1>
+      <h1 id="close-space-title">space를 종료할까요?</h1>
       <form method="dialog">
         <button type="submit" class="btn btn--sm">닫기</button>
       </form>
     </div>
     <div class="dialog-body">
       <p style="margin-top: 0; color: var(--muted); font-size: 13.5px; line-height: 1.65;">
-        공간을 종료하면 업로드된 파일, QR 코드, 채팅 기록이 서버에서 즉시 영구 삭제되며 모든 참여자의 연결이 종료됩니다.
+        space를 종료하면 업로드된 파일, QR 코드, 채팅 기록이 서버에서 즉시 영구 삭제되며 모든 참여자의 연결이 종료됩니다.
       </p>
       <form method="dialog" class="dialog-actions">
         <button type="submit" value="cancel" class="btn" autofocus>취소</button>
-        <button type="submit" value="confirm" class="btn btn--danger">공간 즉시 종료</button>
+        <button type="submit" value="confirm" class="btn btn--danger">space 즉시 종료</button>
       </form>
     </div>
   </dialog>
@@ -358,10 +358,10 @@
   <!-- Native Modal: Space Closed Notice -->
   <dialog id="space-closed-dialog" closedby="none" aria-labelledby="space-closed-title">
     <div class="dialog-head">
-      <h1 id="space-closed-title">공간이 종료되었습니다</h1>
+      <h1 id="space-closed-title">space가 종료되었습니다</h1>
     </div>
     <div class="dialog-body">
-      <p id="space-closed-reason" style="margin-top: 0; color: var(--muted); font-size: 14px;">호스트가 공간을 종료했습니다.</p>
+      <p id="space-closed-reason" style="margin-top: 0; color: var(--muted); font-size: 14px;">호스트가 space를 종료했습니다.</p>
       <div class="dialog-actions">
         <a href="/" class="btn btn--primary">홈으로 돌아가기</a>
       </div>
@@ -389,7 +389,7 @@
     <button type="button" class="action-popover__item" data-proxy-click="export-open-btn">기록 저장</button>
     <button type="button" class="action-popover__item" id="mobile-fullscreen-btn" data-proxy-click="fullscreen-btn">전체화면</button>
     <hr class="action-popover__sep">
-    <button type="button" class="action-popover__item action-popover__item--danger" data-proxy-click="close-space-open-btn">방 종료</button>
+    <button type="button" class="action-popover__item action-popover__item--danger" data-proxy-click="close-space-open-btn">space 종료</button>
   </div>
 
   <div id="emoji-popover" popover="auto" class="emoji-popover" aria-label="빠른 이모지 반응">
